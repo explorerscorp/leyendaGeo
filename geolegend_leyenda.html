@@ -1,0 +1,2537 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>GeoLegend · Leyenda Cartográfica</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --blue:#1a3a6c;--blue2:#7a9cc8;--pale:#e8f0fb;--pale2:#f5f8ff;
+  --green:#1e5c3a;--red:#7a2020;
+  --bord:#ccd8ee;--shadow:rgba(26,58,108,.13);
+  --font:'Arial Narrow',Arial,sans-serif;
+  --radius:10px;
+}
+body{font-family:var(--font);background:#eef2f8;min-height:100vh;color:#111;font-size:14px}
+
+.app-header{
+  background:var(--blue);color:#fff;
+  padding:20px 32px 18px;border-bottom:3px solid #c8d8f0;
+  display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;
+}
+.app-header .logo{font-size:10px;letter-spacing:4px;text-transform:uppercase;opacity:.7;margin-bottom:3px}
+.app-header h1{font-size:22px;font-weight:700;letter-spacing:.5px}
+.app-header p{font-size:11px;opacity:.65;margin-top:3px}
+
+/* Aviso de sesión */
+.session-notice{
+  background:#fffbe6;border-bottom:2px solid #f0c040;
+  padding:7px 32px;font-size:11px;color:#7a5c00;
+  display:flex;align-items:center;gap:8px;
+}
+.session-notice b{font-weight:700}
+
+.layout{display:grid;grid-template-columns:360px 1fr;gap:0;min-height:calc(100vh - 106px)}
+@media(max-width:860px){.layout{grid-template-columns:1fr}}
+
+.left-panel{background:#fff;border-right:2px solid var(--blue);padding:18px 16px;overflow-y:auto}
+.section-title{font-size:9px;font-weight:700;color:var(--blue);text-transform:uppercase;letter-spacing:2px;margin-bottom:10px;padding-bottom:5px;border-bottom:1.5px solid var(--pale)}
+
+.title-config{background:var(--pale2);border:1.5px solid var(--blue2);border-radius:8px;padding:12px;margin-bottom:16px}
+
+.item-list{margin-bottom:14px;min-height:40px}
+.legend-item-row{
+  display:flex;align-items:center;gap:8px;
+  padding:8px 10px;background:#fff;
+  border:1.5px solid var(--bord);border-radius:7px;
+  margin-bottom:6px;cursor:grab;transition:all .15s;
+  user-select:none;
+}
+.legend-item-row:hover{border-color:var(--blue);box-shadow:0 2px 8px var(--shadow)}
+.legend-item-row.dragging{opacity:.4}
+.legend-item-row.drag-over{border-top:3px solid var(--blue)}
+.item-drag{color:var(--blue2);font-size:14px;cursor:grab;flex-shrink:0}
+.item-preview{flex-shrink:0}
+.item-label{flex:1;font-size:12px;font-weight:600;color:#222;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.item-type-badge{font-size:9px;font-weight:700;padding:2px 6px;border-radius:4px;flex-shrink:0;text-transform:uppercase;letter-spacing:.5px}
+.item-type-badge.poligono{background:#e8f0fb;color:var(--blue)}
+.item-type-badge.linea{background:#f0fdf4;color:var(--green)}
+.item-type-badge.punto{background:#fef9ee;color:#92400e}
+.item-actions{display:flex;gap:3px;flex-shrink:0}
+.item-btn{width:22px;height:22px;border-radius:4px;border:1px solid var(--bord);background:#fafcff;cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:10px;transition:all .12s}
+.item-btn.edit{border-color:var(--blue);color:var(--blue);background:var(--pale)}
+.item-btn.del{border-color:#fca5a5;color:#c0392b;background:#fff5f5}
+.item-btn:hover{opacity:.75}
+.empty-list{text-align:center;padding:20px;color:#aaa;border:2px dashed var(--bord);border-radius:8px;font-size:12px}
+
+.add-btns{display:flex;gap:7px;flex-wrap:wrap;margin-bottom:16px}
+.add-btn{
+  flex:1;min-width:80px;padding:7px 8px;border-radius:6px;cursor:pointer;
+  font-size:11px;font-weight:700;font-family:var(--font);
+  border:1.5px solid var(--blue);background:#fff;color:var(--blue);
+  transition:all .15s;text-align:center;
+}
+.add-btn:hover{background:var(--pale)}
+.add-btn.line{border-color:var(--green);color:var(--green)}
+.add-btn.line:hover{background:#f0fdf4}
+.add-btn.point{border-color:#92400e;color:#92400e}
+.add-btn.point:hover{background:#fef9ee}
+
+.export-box{background:var(--pale2);border:1.5px solid var(--blue2);border-radius:8px;padding:12px}
+.export-row{display:flex;gap:7px;flex-wrap:wrap;margin-top:10px}
+
+.right-panel{padding:20px;display:flex;flex-direction:column;align-items:center;gap:14px;background:#eef2f8}
+.preview-label{font-size:9px;font-weight:700;color:var(--blue2);text-transform:uppercase;letter-spacing:2px}
+.preview-wrap{
+  background:#fff;border:2px solid var(--blue);border-radius:var(--radius);
+  box-shadow:0 4px 22px var(--shadow);overflow:hidden;
+  max-width:100%;
+}
+#preview-canvas{display:block;max-width:100%;height:auto}
+
+.btn{
+  padding:6px 12px;border-radius:6px;cursor:pointer;
+  font-size:11px;font-weight:700;font-family:var(--font);
+  border:1.5px solid var(--blue);background:#fff;color:var(--blue);
+  transition:all .15s;white-space:nowrap;
+}
+.btn:hover{background:var(--pale)}
+.btn.primary{background:var(--blue);color:#fff}
+.btn.primary:hover{background:#0e2550}
+.btn.danger{border-color:#c0392b;color:#c0392b}
+.btn.danger:hover{background:#fff0f0}
+.btn.success{border-color:var(--green);color:var(--green)}
+.btn.success:hover{background:#f0fdf4}
+
+.field{margin-bottom:9px}
+.field label{font-size:9.5px;font-weight:700;color:var(--blue);text-transform:uppercase;letter-spacing:.7px;display:block;margin-bottom:3px}
+.field input,.field select,.field textarea{
+  width:100%;padding:6px 9px;border-radius:5px;
+  border:1.5px solid var(--blue);font-size:12px;
+  font-family:var(--font);color:#111;outline:none;background:#fff;
+}
+.field textarea{resize:vertical;line-height:1.5}
+.hint{font-size:9px;color:#888;margin-top:2px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+.swatch-row{display:flex;align-items:center;gap:8px}
+.swatch-preview{width:28px;height:28px;border-radius:5px;border:2px solid var(--blue);cursor:pointer;flex-shrink:0}
+
+.overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.46);z-index:200;align-items:center;justify-content:center}
+.overlay.show{display:flex}
+.modal-box{
+  background:#fff;border-radius:var(--radius);padding:22px 26px;
+  width:500px;max-width:96vw;
+  box-shadow:0 0 0 2px var(--blue),0 20px 60px rgba(0,0,0,.25);
+  font-family:var(--font);max-height:92vh;overflow-y:auto;
+}
+.modal-box h2{font-size:14px;color:var(--blue);border-bottom:2px solid var(--blue);padding-bottom:8px;margin-bottom:14px}
+.modal-actions{display:flex;gap:7px;justify-content:flex-end;margin-top:14px}
+.sym-section{background:var(--pale2);border:1px solid var(--blue2);border-radius:7px;padding:10px 12px;margin-bottom:10px}
+.sym-title{font-size:9px;color:var(--blue);font-weight:700;text-transform:uppercase;letter-spacing:1px;margin-bottom:8px}
+
+.line-style-opts{display:flex;gap:6px;flex-wrap:wrap;margin-top:4px}
+.line-style-opt{
+  padding:5px 10px;border:1.5px solid var(--bord);border-radius:5px;
+  cursor:pointer;font-size:11px;background:#fff;font-family:var(--font);
+  transition:all .14s;color:#444;
+}
+.line-style-opt.sel{border-color:var(--blue);background:var(--pale);color:var(--blue);font-weight:700}
+
+.shape-opts{display:flex;gap:6px;flex-wrap:wrap;margin-top:4px}
+.shape-opt{
+  width:34px;height:34px;border:1.5px solid var(--bord);border-radius:5px;
+  cursor:pointer;background:#fff;display:flex;align-items:center;justify-content:center;
+  font-size:16px;transition:all .14px;
+}
+.shape-opt.sel{border-color:var(--blue);background:var(--pale)}
+
+#toast{
+  position:fixed;bottom:20px;right:20px;z-index:9999;
+  background:var(--blue);color:#fff;padding:9px 16px;
+  border-radius:8px;font-size:11px;font-family:var(--font);font-weight:700;
+  opacity:0;transform:translateY(6px);transition:all .25s;pointer-events:none;
+  box-shadow:0 4px 14px rgba(0,0,0,.25);max-width:280px;
+}
+#toast.show{opacity:1;transform:translateY(0)}
+#toast.ok{background:var(--green)}
+#toast.err{background:var(--red)}
+input[type=number]::-webkit-inner-spin-button{opacity:.5}
+/* Modal preview */
+.modal-preview-wrap{
+  background:#f0f4fa;border:1.5px solid var(--blue2);border-radius:7px;
+  padding:8px 12px;margin-bottom:12px;display:flex;align-items:center;gap:12px;
+}
+.modal-preview-wrap canvas{border-radius:4px;border:1px solid var(--bord);}
+.modal-preview-label{font-size:9px;font-weight:700;color:var(--blue2);text-transform:uppercase;letter-spacing:1.5px;}
+
+/* Opacity row */
+.opacity-row{display:flex;align-items:center;gap:8px;margin-top:6px;}
+.opacity-row input[type=range]{flex:1;height:4px;accent-color:var(--blue);}
+.opacity-val{font-size:11px;font-weight:700;color:var(--blue);min-width:32px;text-align:right;}
+
+/* Subtitle item */
+.legend-item-row.is-group{background:var(--pale);border-color:var(--blue2);}
+.group-badge{font-size:9px;font-weight:700;padding:2px 6px;border-radius:4px;background:#d0e0f8;color:var(--blue);flex-shrink:0;text-transform:uppercase;letter-spacing:.5px;}
+
+/* Catalog modal */
+.catalog-modal{width:720px;max-width:98vw;padding:0;overflow:hidden;display:flex;flex-direction:column;max-height:88vh}
+.catalog-header{padding:16px 20px 12px;border-bottom:1.5px solid var(--bord);flex-shrink:0}
+.catalog-header h2{margin:0 0 6px}
+.catalog-body{display:flex;flex:1;overflow:hidden;min-height:0}
+.catalog-sidebar{width:170px;flex-shrink:0;background:var(--pale2);border-right:1.5px solid var(--bord);overflow-y:auto;padding:8px 0}
+.cat-tab{
+  padding:9px 14px;cursor:pointer;font-size:11px;font-weight:600;color:#444;
+  border-left:3px solid transparent;transition:all .12s;
+}
+.cat-tab:hover{background:var(--pale);color:var(--blue)}
+.cat-tab.active{background:#fff;color:var(--blue);border-left-color:var(--blue);font-weight:700}
+.catalog-items{flex:1;overflow-y:auto;padding:10px 14px}
+.cat-section-title{font-size:8px;font-weight:700;text-transform:uppercase;letter-spacing:1.5px;color:var(--blue2);padding:8px 0 4px;border-bottom:1px solid var(--bord);margin-bottom:6px}
+.cat-item{
+  display:flex;align-items:center;gap:10px;
+  padding:6px 8px;border-radius:6px;cursor:pointer;
+  transition:background .1s;border:1.5px solid transparent;
+  margin-bottom:3px;
+}
+.cat-item:hover{background:var(--pale)}
+.cat-item.selected{background:var(--pale);border-color:var(--blue2)}
+.cat-item input[type=checkbox]{width:15px;height:15px;accent-color:var(--blue);flex-shrink:0;cursor:pointer}
+.cat-item canvas{flex-shrink:0;border-radius:3px;border:1px solid #ddd;background:#fff}
+.cat-item-label{font-size:11px;font-weight:600;color:#222;flex:1;line-height:1.3}
+.cat-item-badge{font-size:8px;padding:1px 5px;border-radius:3px;flex-shrink:0;font-weight:700;text-transform:uppercase}
+.cat-item-badge.poligono{background:#e8f0fb;color:#1a3a6c}
+.cat-item-badge.linea{background:#e8f5e8;color:#1e5c3a}
+.cat-item-badge.punto{background:#fff0e0;color:#7a4000}
+.cat-item-badge.grupo{background:#f0e8ff;color:#5a4a8a}
+.catalog-footer{padding:12px 18px;border-top:1.5px solid var(--bord);display:flex;align-items:center;justify-content:space-between;flex-shrink:0;background:#fafcff}
+.sel-count{font-size:11px;color:var(--blue);font-weight:700}
+.cat-search{padding:5px 9px;font-size:11px;border:1.5px solid var(--bord);border-radius:6px;width:100%;margin-bottom:8px}
+.cat-search:focus{outline:none;border-color:var(--blue)}
+.select-all-row{display:flex;align-items:center;gap:6px;margin-bottom:8px;padding:4px 0;font-size:10px;color:#666;cursor:pointer}
+.select-all-row:hover{color:var(--blue)}
+
+/* Template modal */
+.tpl-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px;}
+.tpl-card{
+  border:1.5px solid var(--bord);border-radius:8px;padding:12px;cursor:pointer;
+  background:#fafcff;transition:all .15s;
+}
+.tpl-card:hover{border-color:var(--blue);background:var(--pale);}
+.tpl-card h3{font-size:12px;font-weight:700;color:var(--blue);margin-bottom:4px;}
+.tpl-card p{font-size:10px;color:#666;line-height:1.4;}
+
+.rgb-wrap{display:flex;align-items:center;gap:4px;flex-wrap:wrap}
+.rgb-wrap input[type=number]{width:44px;padding:3px 5px;font-size:11px;text-align:center}
+</style>
+</head>
+<body>
+
+<div class="app-header">
+  <div>
+    <div class="logo">Geología · Cartografía · Perú</div>
+    <h1>🗺️ GeoLegend</h1>
+    <p>Generador de leyendas cartográficas</p>
+  </div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+    <button class="btn" onclick="importJSON()" title="Importar leyenda guardada">📥 Importar</button>
+    <button class="btn" onclick="exportJSON()" title="Guardar leyenda como JSON">💾 Guardar JSON</button>
+    <input type="file" id="import-file" accept=".json" style="display:none"/>
+  </div>
+</div>
+
+<!-- AVISO SESIÓN -->
+<div class="session-notice">
+  ⚠️ <b>Los datos se mantienen solo durante esta sesión.</b>
+  Usá <b>💾 Guardar JSON</b> para exportar y <b>📥 Importar</b> para restaurar tu leyenda en otra sesión.
+</div>
+
+<div class="layout">
+  <div class="left-panel">
+    <div class="section-title">Título de la leyenda</div>
+    <div class="title-config">
+      <div class="field" style="margin-bottom:7px">
+        <label>Texto del título</label>
+        <input id="leg-title" value="LEYENDA" oninput="renderPreview()"/>
+      </div>
+      <div class="grid2">
+        <div class="field" style="margin-bottom:0">
+          <label>Tamaño título</label>
+          <select id="leg-title-size" onchange="renderPreview()">
+            <option value="13">Pequeño</option>
+            <option value="16" selected>Mediano</option>
+            <option value="20">Grande</option>
+          </select>
+        </div>
+        <div class="field" style="margin-bottom:0">
+          <label>Ancho leyenda (px)</label>
+          <input type="number" id="leg-width" value="320" min="200" max="700" step="10" oninput="renderPreview()"/>
+        </div>
+      </div>
+    </div>
+
+    <div class="section-title">Elementos de la leyenda</div>
+    <div style="display:flex;gap:7px;margin-bottom:8px;flex-wrap:wrap">
+      <button class="btn" onclick="openTemplateModal()" style="flex:1;font-size:11px">📋 Plantillas</button>
+    </div>
+    <div class="add-btns">
+      <button class="add-btn" onclick="openModal('poligono')">⬛ Polígono</button>
+      <button class="add-btn line" onclick="openModal('linea')">— Línea</button>
+      <button class="add-btn point" onclick="openModal('punto')">● Punto</button>
+      <button class="add-btn" onclick="addGroup()" style="border-color:#5a4a8a;color:#5a4a8a;background:#f5f0ff" title="Agregar subtítulo de grupo">≡ Grupo</button>
+    </div>
+    <div class="item-list" id="item-list">
+      <div class="empty-list">Sin elementos aún.<br>Agregá polígonos, líneas o puntos.</div>
+    </div>
+
+    <div class="section-title">Exportar imagen</div>
+    <div class="export-box">
+      <div class="grid2">
+        <div class="field" style="margin-bottom:0">
+          <label>Fondo</label>
+          <select id="exp-bg" onchange="renderPreview()">
+            <option value="white">Blanco</option>
+            <option value="transparent">Transparente</option>
+          </select>
+        </div>
+        <div class="field" style="margin-bottom:0">
+          <label>Escala</label>
+          <select id="exp-scale">
+            <option value="2">2× (pantalla)</option>
+            <option value="3" selected>3× (ArcGIS)</option>
+            <option value="4">4× (imprenta)</option>
+          </select>
+        </div>
+      </div>
+      <div class="export-row">
+        <button class="btn primary" onclick="exportPNG()" style="flex:1">📥 PNG</button>
+        <button class="btn danger" onclick="exportPDF()" style="flex:1">📄 PDF</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="right-panel">
+    <div class="preview-label">Vista previa</div>
+    <div class="preview-wrap">
+      <canvas id="preview-canvas"></canvas>
+    </div>
+    <div style="font-size:9px;color:var(--blue2);text-align:center">
+      Arrastá los elementos para reordenarlos &nbsp;·&nbsp; Clic ✏️ para editar
+    </div>
+  </div>
+</div>
+
+<!-- MODAL -->
+<div class="overlay" id="item-overlay">
+  <div class="modal-box">
+    <h2 id="modal-title">➕ Nuevo elemento</h2>
+    <div class="modal-preview-wrap" id="modal-preview-wrap">
+      <canvas id="modal-preview-canvas" width="180" height="44" style="background:#fff"></canvas>
+      <div>
+        <div class="modal-preview-label">Vista previa</div>
+        <div id="modal-preview-hint" style="font-size:10px;color:#888;margin-top:3px">Se actualiza en tiempo real</div>
+      </div>
+    </div>
+    <div class="field">
+      <label>Etiqueta</label>
+      <input id="f-label" placeholder="Ej: Depósito aluvial, Carretera asfaltada…" oninput="updateModalPreview()"/>
+    </div>
+    <div class="field">
+      <label>Descripción <span style="color:#888;font-weight:400;text-transform:none">(opcional)</span></label>
+      <textarea id="f-desc" rows="2" placeholder="Descripción adicional que aparece bajo la etiqueta…"></textarea>
+    </div>
+
+    <div class="sym-section" id="sec-poligono">
+      <div class="sym-title">⬛ Símbolo de Polígono</div>
+      <div class="grid2">
+        <div class="field" style="margin-bottom:0">
+          <label>Color relleno</label>
+          <div class="swatch-row" style="flex-wrap:wrap;gap:4px;align-items:flex-end">
+            <div class="swatch-preview" id="sp-fill-prev" style="cursor:pointer" onclick="document.getElementById('sp-fill-picker').click()" title="Clic para abrir selector de color"></div>
+            <input type="color" id="sp-fill-picker" style="position:absolute;width:0;height:0;opacity:0;pointer-events:none" oninput="syncPicker('sp-fill')" onchange="syncPicker('sp-fill')" />
+            <input type="text" id="sp-fill-hex" maxlength="7" placeholder="#rrggbb" title="Escribí el color en hex, ej: #f2f3c9" style="width:72px;padding:3px 6px;font-size:11px;font-family:monospace;border:1.5px solid var(--blue);border-radius:4px;color:#111" oninput="syncHex('sp-fill')"/>
+            <div style="display:flex;gap:4px">
+              <div style="display:flex;flex-direction:column;align-items:center"><span style="font-size:8px;color:var(--blue2);font-weight:700">R</span><input type="number" id="sp-fill-r" min="0" max="255" value="212" style="width:44px;padding:3px 5px;font-size:11px;text-align:center" oninput="syncRGB('sp-fill')"/></div>
+              <div style="display:flex;flex-direction:column;align-items:center"><span style="font-size:8px;color:var(--blue2);font-weight:700">G</span><input type="number" id="sp-fill-g" min="0" max="255" value="201" style="width:44px;padding:3px 5px;font-size:11px;text-align:center" oninput="syncRGB('sp-fill')"/></div>
+              <div style="display:flex;flex-direction:column;align-items:center"><span style="font-size:8px;color:var(--blue2);font-weight:700">B</span><input type="number" id="sp-fill-b" min="0" max="255" value="168" style="width:44px;padding:3px 5px;font-size:11px;text-align:center" oninput="syncRGB('sp-fill')"/></div>
+            </div>
+          </div>
+        </div>
+        <div class="field" style="margin-bottom:0">
+          <label>Color borde</label>
+          <div class="swatch-row" style="flex-wrap:wrap;gap:4px;align-items:flex-end">
+            <div class="swatch-preview" id="sp-stroke-prev" style="cursor:pointer" onclick="document.getElementById('sp-stroke-picker').click()" title="Clic para abrir selector de color"></div>
+            <input type="color" id="sp-stroke-picker" style="position:absolute;width:0;height:0;opacity:0;pointer-events:none" oninput="syncPicker('sp-stroke')" onchange="syncPicker('sp-stroke')" />
+            <input type="text" id="sp-stroke-hex" maxlength="7" placeholder="#rrggbb" title="Escribí el color en hex, ej: #1a3a6c" style="width:72px;padding:3px 6px;font-size:11px;font-family:monospace;border:1.5px solid var(--blue);border-radius:4px;color:#111" oninput="syncHex('sp-stroke')"/>
+            <div style="display:flex;gap:4px">
+              <div style="display:flex;flex-direction:column;align-items:center"><span style="font-size:8px;color:var(--blue2);font-weight:700">R</span><input type="number" id="sp-stroke-r" min="0" max="255" value="26" style="width:44px;padding:3px 5px;font-size:11px;text-align:center" oninput="syncRGB('sp-stroke')"/></div>
+              <div style="display:flex;flex-direction:column;align-items:center"><span style="font-size:8px;color:var(--blue2);font-weight:700">G</span><input type="number" id="sp-stroke-g" min="0" max="255" value="58" style="width:44px;padding:3px 5px;font-size:11px;text-align:center" oninput="syncRGB('sp-stroke')"/></div>
+              <div style="display:flex;flex-direction:column;align-items:center"><span style="font-size:8px;color:var(--blue2);font-weight:700">B</span><input type="number" id="sp-stroke-b" min="0" max="255" value="108" style="width:44px;padding:3px 5px;font-size:11px;text-align:center" oninput="syncRGB('sp-stroke')"/></div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="opacity-row" style="margin-top:8px">
+        <label style="font-size:9.5px;font-weight:700;color:var(--blue);text-transform:uppercase;letter-spacing:.7px;white-space:nowrap">Opacidad relleno</label>
+        <input type="range" id="sp-fill-opacity" min="0" max="100" value="100" oninput="document.getElementById('sp-fill-opacity-val').textContent=this.value+'%';updateModalPreview()"/>
+        <span class="opacity-val" id="sp-fill-opacity-val">100%</span>
+      </div>
+      <div class="grid2" style="margin-top:8px">
+        <div class="field" style="margin-bottom:0">
+          <label>Grosor borde</label>
+          <select id="sp-stroke-w" onchange="updateModalPreview()">
+            <option value="0.5">Muy fino (0.5)</option>
+            <option value="1" selected>Fino (1)</option>
+            <option value="1.5">Medio (1.5)</option>
+            <option value="2">Grueso (2)</option>
+          </select>
+        </div>
+        <div class="field" style="margin-bottom:0">
+          <label>Patrón relleno</label>
+          <select id="sp-pattern" onchange="updateModalPreview()">
+            <optgroup label="── Generales ──">
+              <option value="solid">Sólido</option>
+              <option value="hatch">Rayado ///</option>
+              <option value="hatch_back">Rayado inverso \\\\\\</option>
+              <option value="cross">Cuadrícula +++</option>
+              <option value="cross_diag">Cuadrícula diagonal ×</option>
+              <option value="dots">Punteado fino ···</option>
+              <option value="dots_large">Punteado grueso ●●●</option>
+              <option value="horizontal">Líneas horizontales ═══</option>
+              <option value="vertical">Líneas verticales |||</option>
+              <option value="brick">Ladrillo ▭▭</option>
+              <option value="dash">Guiones ─ ─</option>
+              <option value="wave">Ondas ~~~</option>
+            </optgroup>
+            <optgroup label="── Geología: Sedimentarias ──">
+              <option value="geo_limestone">Caliza — ladrillos curvos</option>
+              <option value="geo_sandstone">Arenisca — grano fino</option>
+              <option value="geo_sandstone_coarse">Arenisca gruesa — grano medio</option>
+              <option value="geo_shale">Lutita — líneas finas</option>
+              <option value="geo_conglomerate">Conglomerado — rodados</option>
+              <option value="geo_evaporite">Evaporita — cruces</option>
+              <option value="geo_coal">Carbón — diagonal densa</option>
+              <option value="geo_chert">Chert / Sílex — astillas</option>
+              <option value="geo_dolomite">Dolomita — rombos</option>
+              <option value="geo_salt">Sal / Halita — cuadraditos</option>
+              <option value="geo_phosphate">Fosfato — círculos</option>
+            </optgroup>
+            <optgroup label="── Geología: Ígneas y Metamórficas ──">
+              <option value="geo_granite">Granito — puntos irregulares</option>
+              <option value="geo_basalt">Basalto — hexágonos</option>
+              <option value="geo_rhyolite">Riolita — triángulos</option>
+              <option value="geo_tuff">Toba — ceniza</option>
+              <option value="geo_schist">Esquisto — bandas oblicuas</option>
+              <option value="geo_gneiss">Gneis — bandas alternas</option>
+              <option value="geo_marble">Mármol — diagonal ondulada</option>
+              <option value="geo_breccia">Brecha — fragmentos angulosos</option>
+              <option value="geo_pumice">Pómez — burbujas</option>
+            </optgroup>
+          </select>
+        </div>
+      </div>
+    </div>
+
+    <div class="sym-section" id="sec-linea" style="display:none">
+      <div class="sym-title">— Símbolo de Línea</div>
+      <div class="grid2">
+        <div class="field" style="margin-bottom:0">
+          <label>Color</label>
+          <div class="swatch-row" style="flex-wrap:wrap;gap:4px;align-items:flex-end">
+            <div class="swatch-preview" id="sl-color-prev" style="cursor:pointer" onclick="document.getElementById('sl-color-picker').click()" title="Clic para abrir selector de color"></div>
+            <input type="color" id="sl-color-picker" style="position:absolute;width:0;height:0;opacity:0;pointer-events:none" oninput="syncPicker('sl-color')" onchange="syncPicker('sl-color')" />
+            <input type="text" id="sl-color-hex" maxlength="7" placeholder="#rrggbb" title="Escribí el color en hex" style="width:72px;padding:3px 6px;font-size:11px;font-family:monospace;border:1.5px solid var(--blue);border-radius:4px;color:#111" oninput="syncHex('sl-color')"/>
+            <div style="display:flex;gap:4px">
+              <div style="display:flex;flex-direction:column;align-items:center"><span style="font-size:8px;color:var(--blue2);font-weight:700">R</span><input type="number" id="sl-color-r" min="0" max="255" value="26" style="width:44px;padding:3px 5px;font-size:11px;text-align:center" oninput="syncRGB('sl-color')"/></div>
+              <div style="display:flex;flex-direction:column;align-items:center"><span style="font-size:8px;color:var(--blue2);font-weight:700">G</span><input type="number" id="sl-color-g" min="0" max="255" value="58" style="width:44px;padding:3px 5px;font-size:11px;text-align:center" oninput="syncRGB('sl-color')"/></div>
+              <div style="display:flex;flex-direction:column;align-items:center"><span style="font-size:8px;color:var(--blue2);font-weight:700">B</span><input type="number" id="sl-color-b" min="0" max="255" value="108" style="width:44px;padding:3px 5px;font-size:11px;text-align:center" oninput="syncRGB('sl-color')"/></div>
+            </div>
+          </div>
+        </div>
+        <div class="field" style="margin-bottom:0">
+          <label>Grosor</label>
+          <select id="sl-width" onchange="updateModalPreview()">
+            <option value="1">Fino (1px)</option>
+            <option value="1.5">Normal (1.5px)</option>
+            <option value="2" selected>Medio (2px)</option>
+            <option value="3">Grueso (3px)</option>
+            <option value="4">Muy grueso (4px)</option>
+          </select>
+        </div>
+      </div>
+      <div style="margin-top:8px">
+        <label style="font-size:9.5px;font-weight:700;color:var(--blue);text-transform:uppercase;letter-spacing:.7px;display:block;margin-bottom:4px">Estilo de línea</label>
+        <div style="font-size:8px;color:#888;margin-bottom:5px;text-transform:uppercase;letter-spacing:1px">Estándar</div>
+        <div class="line-style-opts">
+          <div class="line-style-opt sel" data-val="solid"       onclick="selLineStyle(this)">──── Sólida</div>
+          <div class="line-style-opt"     data-val="dashed"      onclick="selLineStyle(this)">─ ─  Guión</div>
+          <div class="line-style-opt"     data-val="dotted"      onclick="selLineStyle(this)">· · · Punteada</div>
+          <div class="line-style-opt"     data-val="dashdot"     onclick="selLineStyle(this)">─·─ Mixta</div>
+          <div class="line-style-opt"     data-val="longdash"    onclick="selLineStyle(this)">──  ── Larga</div>
+          <div class="line-style-opt"     data-val="dashdotdot"  onclick="selLineStyle(this)">─··─ Doble·</div>
+        </div>
+        <div style="font-size:8px;color:#888;margin:7px 0 5px;text-transform:uppercase;letter-spacing:1px">Especiales / Cartografía</div>
+        <div class="line-style-opts">
+          <div class="line-style-opt" data-val="wave"       onclick="selLineStyle(this)">∿∿∿ Curva</div>
+          <div class="line-style-opt" data-val="zigzag"     onclick="selLineStyle(this)">⋀⋀⋀ Zigzag</div>
+          <div class="line-style-opt" data-val="railroad"   onclick="selLineStyle(this)">─┼─ Ferrocarril</div>
+          <div class="line-style-opt" data-val="ticks_up"   onclick="selLineStyle(this)">─┴─ Ticks ↑</div>
+          <div class="line-style-opt" data-val="ticks_down" onclick="selLineStyle(this)">─┬─ Ticks ↓</div>
+          <div class="line-style-opt" data-val="river"      onclick="selLineStyle(this)">≋≋≋ Río/cauce</div>
+          <div class="line-style-opt" data-val="arrow"      onclick="selLineStyle(this)">──▶ Flecha</div>
+        </div>
+        <div style="font-size:8px;color:#888;margin:7px 0 5px;text-transform:uppercase;letter-spacing:1px">Geología estructural</div>
+        <div class="line-style-opts">
+          <div class="line-style-opt" data-val="geo_fault_normal"    onclick="selLineStyle(this)">─┤ Falla normal</div>
+          <div class="line-style-opt" data-val="geo_fault_inverse"   onclick="selLineStyle(this)">─▲ Falla inversa</div>
+          <div class="line-style-opt" data-val="geo_fault_thrust"    onclick="selLineStyle(this)">─◀ Cabalgamiento</div>
+          <div class="line-style-opt" data-val="geo_fault_strike"    onclick="selLineStyle(this)">⇐⇒ F. transcurrente</div>
+          <div class="line-style-opt" data-val="geo_fault_inferred"  onclick="selLineStyle(this)">╌╌ Falla inferida</div>
+          <div class="line-style-opt" data-val="geo_anticline"       onclick="selLineStyle(this)">◁─▷ Anticlinal</div>
+          <div class="line-style-opt" data-val="geo_syncline"        onclick="selLineStyle(this)">▷─◁ Sinclinal</div>
+          <div class="line-style-opt" data-val="geo_anticline_over"  onclick="selLineStyle(this)">◁─⊳ Anticlinal volcado</div>
+          <div class="line-style-opt" data-val="geo_syncline_over"   onclick="selLineStyle(this)">⊲─◁ Sinclinal volcado</div>
+          <div class="line-style-opt" data-val="geo_unconformity"    onclick="selLineStyle(this)">~─~ Discordancia</div>
+          <div class="line-style-opt" data-val="geo_contact"         onclick="selLineStyle(this)">─── Contacto geol.</div>
+          <div class="line-style-opt" data-val="geo_contact_inf"     onclick="selLineStyle(this)">╌╌╌ Contacto inferido</div>
+          <div class="line-style-opt" data-val="geo_lineament"       onclick="selLineStyle(this)">···· Lineamiento</div>
+          <div class="line-style-opt" data-val="geo_fold_axis"       onclick="selLineStyle(this)">─┬─ Eje de pliegue</div>
+        </div>
+      </div>
+      <div class="field" style="margin-top:8px;margin-bottom:0">
+        <label>Segunda línea (opcional)</label>
+        <div class="grid2">
+          <div class="swatch-row" style="flex-wrap:wrap;gap:4px;align-items:flex-end">
+            <div class="swatch-preview" id="sl-color2-prev" style="background:rgb(255,255,255)" style="cursor:pointer" onclick="document.getElementById('sl-color2-picker').click()" title="Clic para abrir selector de color"></div>
+            <input type="color" id="sl-color2-picker" style="position:absolute;width:0;height:0;opacity:0;pointer-events:none" oninput="syncPicker('sl-color2')" onchange="syncPicker('sl-color2')" />
+            <input type="text" id="sl-color2-hex" maxlength="7" placeholder="#rrggbb" title="Escribí el color en hex" style="width:72px;padding:3px 6px;font-size:11px;font-family:monospace;border:1.5px solid var(--blue);border-radius:4px;color:#111" oninput="syncHex('sl-color2')" />
+            <div style="display:flex;gap:4px">
+              <div style="display:flex;flex-direction:column;align-items:center"><span style="font-size:8px;color:var(--blue2);font-weight:700">R</span><input type="number" id="sl-color2-r" min="0" max="255" value="255" style="width:44px;padding:3px 5px;font-size:11px;text-align:center" oninput="syncRGB('sl-color2')"/></div>
+              <div style="display:flex;flex-direction:column;align-items:center"><span style="font-size:8px;color:var(--blue2);font-weight:700">G</span><input type="number" id="sl-color2-g" min="0" max="255" value="255" style="width:44px;padding:3px 5px;font-size:11px;text-align:center" oninput="syncRGB('sl-color2')"/></div>
+              <div style="display:flex;flex-direction:column;align-items:center"><span style="font-size:8px;color:var(--blue2);font-weight:700">B</span><input type="number" id="sl-color2-b" min="0" max="255" value="255" style="width:44px;padding:3px 5px;font-size:11px;text-align:center" oninput="syncRGB('sl-color2')"/></div>
+            </div>
+          </div>
+          <select id="sl-width2" onchange="updateModalPreview()">
+            <option value="0" selected>Sin segunda línea</option>
+            <option value="0.5">Muy fino</option>
+            <option value="1">Fino</option>
+            <option value="1.5">Medio</option>
+          </select>
+        </div>
+        <div class="hint">Útil para carreteras (línea blanca central) o ferrocarril</div>
+      </div>
+    </div>
+
+    <div class="sym-section" id="sec-punto" style="display:none">
+      <div class="sym-title">● Símbolo de Punto</div>
+      <div style="margin-bottom:8px">
+        <label style="font-size:9.5px;font-weight:700;color:var(--blue);text-transform:uppercase;letter-spacing:.7px;display:block;margin-bottom:4px">Forma</label>
+        <div style="font-size:8px;color:#888;margin-bottom:4px;text-transform:uppercase;letter-spacing:1px">Básicas</div>
+        <div class="shape-opts" id="shape-opts">
+          <div class="shape-opt sel" data-val="circle"       onclick="selShape(this)" title="Círculo relleno">●</div>
+          <div class="shape-opt"     data-val="circle_open"  onclick="selShape(this)" title="Círculo hueco">○</div>
+          <div class="shape-opt"     data-val="square"       onclick="selShape(this)" title="Cuadrado">■</div>
+          <div class="shape-opt"     data-val="square_open"  onclick="selShape(this)" title="Cuadrado hueco">□</div>
+          <div class="shape-opt"     data-val="triangle"     onclick="selShape(this)" title="Triángulo">▲</div>
+          <div class="shape-opt"     data-val="triangle_down" onclick="selShape(this)" title="Triángulo invertido">▼</div>
+          <div class="shape-opt"     data-val="diamond"      onclick="selShape(this)" title="Rombo">◆</div>
+          <div class="shape-opt"     data-val="diamond_open" onclick="selShape(this)" title="Rombo hueco">◇</div>
+          <div class="shape-opt"     data-val="pentagon"     onclick="selShape(this)" title="Pentágono">⬠</div>
+          <div class="shape-opt"     data-val="hexagon"      onclick="selShape(this)" title="Hexágono">⬡</div>
+        </div>
+        <div style="font-size:8px;color:#888;margin:7px 0 4px;text-transform:uppercase;letter-spacing:1px">Compuestas</div>
+        <div class="shape-opts">
+          <div class="shape-opt"     data-val="star"         onclick="selShape(this)" title="Estrella 5 puntas">★</div>
+          <div class="shape-opt"     data-val="star4"        onclick="selShape(this)" title="Estrella 4 puntas">✦</div>
+          <div class="shape-opt"     data-val="cross"        onclick="selShape(this)" title="Cruz">✚</div>
+          <div class="shape-opt"     data-val="x_mark"       onclick="selShape(this)" title="X">✕</div>
+          <div class="shape-opt"     data-val="dot_ring"     onclick="selShape(this)" title="Punto con anillo">◎</div>
+          <div class="shape-opt"     data-val="target"       onclick="selShape(this)" title="Diana">◉</div>
+          <div class="shape-opt"     data-val="half_circle"  onclick="selShape(this)" title="Semicírculo / Manantial">◐</div>
+          <div class="shape-opt"     data-val="arrow_up"     onclick="selShape(this)" title="Flecha arriba">▲</div>
+        </div>
+        <div style="font-size:8px;color:#888;margin:7px 0 4px;text-transform:uppercase;letter-spacing:1px">Cartografía general</div>
+        <div class="shape-opts">
+          <div class="shape-opt" data-val="mine"     onclick="selShape(this)" title="Mina / Pico">⛏</div>
+          <div class="shape-opt" data-val="well"     onclick="selShape(this)" title="Pozo">⊗</div>
+          <div class="shape-opt" data-val="spring"   onclick="selShape(this)" title="Manantial">♨</div>
+          <div class="shape-opt" data-val="city"     onclick="selShape(this)" title="Ciudad / Poblado">■</div>
+          <div class="shape-opt" data-val="capital"  onclick="selShape(this)" title="Capital / Sede">★</div>
+          <div class="shape-opt" data-val="dam"      onclick="selShape(this)" title="Represa">⊓</div>
+          <div class="shape-opt" data-val="airport"  onclick="selShape(this)" title="Aeropuerto">✈</div>
+          <div class="shape-opt" data-val="church"   onclick="selShape(this)" title="Iglesia / Templo">✝</div>
+        </div>
+        <div style="font-size:8px;color:#888;margin:7px 0 4px;text-transform:uppercase;letter-spacing:1px">Geología estructural</div>
+        <div class="shape-opts">
+          <div class="shape-opt" data-val="geo_strike_dip"  onclick="selShape(this)" title="Rumbo y buzamiento">T</div>
+          <div class="shape-opt" data-val="geo_strike_vert" onclick="selShape(this)" title="Rumbo / capa vertical">⊥</div>
+          <div class="shape-opt" data-val="geo_anticline_pt" onclick="selShape(this)" title="Eje anticlinal">↔</div>
+          <div class="shape-opt" data-val="geo_syncline_pt"  onclick="selShape(this)" title="Eje sinclinal">⇔</div>
+          <div class="shape-opt" data-val="geo_fold_plunge"  onclick="selShape(this)" title="Pliegue con inmersión">↗</div>
+          <div class="shape-opt" data-val="geo_fault_pt"     onclick="selShape(this)" title="Punto de falla">✕</div>
+          <div class="shape-opt" data-val="geo_sample"      onclick="selShape(this)" title="Muestra / afloramiento">◻</div>
+          <div class="shape-opt" data-val="geo_fossil"      onclick="selShape(this)" title="Fósil / yacimiento">🐚</div>
+        </div>
+        <div style="font-size:8px;color:#888;margin:7px 0 4px;text-transform:uppercase;letter-spacing:1px">Recursos / Exploración</div>
+        <div class="shape-opts">
+          <div class="shape-opt" data-val="geo_drill"      onclick="selShape(this)" title="Sondaje / perforación">⊕</div>
+          <div class="shape-opt" data-val="geo_drill_gas"  onclick="selShape(this)" title="Pozo de gas">⊙</div>
+          <div class="shape-opt" data-val="geo_oil_well"   onclick="selShape(this)" title="Pozo de petróleo">⬡</div>
+          <div class="shape-opt" data-val="geo_mineral_pt" onclick="selShape(this)" title="Yacimiento mineral">◆</div>
+          <div class="shape-opt" data-val="geo_quarry"     onclick="selShape(this)" title="Cantera">▽</div>
+          <div class="shape-opt" data-val="geo_hot_spring" onclick="selShape(this)" title="Aguas termales">⊛</div>
+          <div class="shape-opt" data-val="geo_volcano"    onclick="selShape(this)" title="Volcán">△</div>
+          <div class="shape-opt" data-val="geo_epicenter"  onclick="selShape(this)" title="Epicentro sísmico">✳</div>
+        </div>
+      </div>
+      <div class="grid3">
+        <div class="field" style="margin-bottom:0">
+          <label>Color relleno</label>
+          <div class="swatch-row" style="flex-wrap:wrap;gap:3px;align-items:flex-end">
+            <div class="swatch-preview" id="spt-fill-prev" style="cursor:pointer" onclick="document.getElementById('spt-fill-picker').click()" title="Clic para abrir selector de color"></div>
+            <input type="color" id="spt-fill-picker" style="position:absolute;width:0;height:0;opacity:0;pointer-events:none" oninput="syncPicker('spt-fill')" onchange="syncPicker('spt-fill')" />
+            <input type="text" id="spt-fill-hex" maxlength="7" placeholder="#rrggbb" title="Escribí el color en hex" style="width:72px;padding:3px 6px;font-size:11px;font-family:monospace;border:1.5px solid var(--blue);border-radius:4px;color:#111" oninput="syncHex('spt-fill')" />
+            <div style="display:flex;gap:3px">
+              <div style="display:flex;flex-direction:column;align-items:center"><span style="font-size:8px;color:var(--blue2);font-weight:700">R</span><input type="number" id="spt-fill-r" min="0" max="255" value="26" style="width:40px;padding:3px 4px;font-size:10px;text-align:center" oninput="syncRGB('spt-fill')"/></div>
+              <div style="display:flex;flex-direction:column;align-items:center"><span style="font-size:8px;color:var(--blue2);font-weight:700">G</span><input type="number" id="spt-fill-g" min="0" max="255" value="58" style="width:40px;padding:3px 4px;font-size:10px;text-align:center" oninput="syncRGB('spt-fill')"/></div>
+              <div style="display:flex;flex-direction:column;align-items:center"><span style="font-size:8px;color:var(--blue2);font-weight:700">B</span><input type="number" id="spt-fill-b" min="0" max="255" value="108" style="width:40px;padding:3px 4px;font-size:10px;text-align:center" oninput="syncRGB('spt-fill')"/></div>
+            </div>
+          </div>
+        </div>
+        <div class="field" style="margin-bottom:0">
+          <label>Color borde</label>
+          <div class="swatch-row" style="flex-wrap:wrap;gap:3px;align-items:flex-end">
+            <div class="swatch-preview" id="spt-stroke-prev" style="cursor:pointer" onclick="document.getElementById('spt-stroke-picker').click()" title="Clic para abrir selector de color"></div>
+            <input type="color" id="spt-stroke-picker" style="position:absolute;width:0;height:0;opacity:0;pointer-events:none" oninput="syncPicker('spt-stroke')" onchange="syncPicker('spt-stroke')" />
+            <input type="text" id="spt-stroke-hex" maxlength="7" placeholder="#rrggbb" title="Escribí el color en hex" style="width:72px;padding:3px 6px;font-size:11px;font-family:monospace;border:1.5px solid var(--blue);border-radius:4px;color:#111" oninput="syncHex('spt-stroke')" />
+            <div style="display:flex;gap:3px">
+              <div style="display:flex;flex-direction:column;align-items:center"><span style="font-size:8px;color:var(--blue2);font-weight:700">R</span><input type="number" id="spt-stroke-r" min="0" max="255" value="255" style="width:40px;padding:3px 4px;font-size:10px;text-align:center" oninput="syncRGB('spt-stroke')"/></div>
+              <div style="display:flex;flex-direction:column;align-items:center"><span style="font-size:8px;color:var(--blue2);font-weight:700">G</span><input type="number" id="spt-stroke-g" min="0" max="255" value="255" style="width:40px;padding:3px 4px;font-size:10px;text-align:center" oninput="syncRGB('spt-stroke')"/></div>
+              <div style="display:flex;flex-direction:column;align-items:center"><span style="font-size:8px;color:var(--blue2);font-weight:700">B</span><input type="number" id="spt-stroke-b" min="0" max="255" value="255" style="width:40px;padding:3px 4px;font-size:10px;text-align:center" oninput="syncRGB('spt-stroke')"/></div>
+            </div>
+          </div>
+        </div>
+        <div class="field" style="margin-bottom:0">
+          <label>Tamaño</label>
+          <select id="spt-size" onchange="updateModalPreview()">
+            <option value="6">Pequeño</option>
+            <option value="9" selected>Mediano</option>
+            <option value="12">Grande</option>
+            <option value="16">Muy grande</option>
+          </select>
+        </div>
+      </div>
+      <div class="opacity-row" style="margin-top:8px">
+        <label style="font-size:9.5px;font-weight:700;color:var(--blue);text-transform:uppercase;letter-spacing:.7px;white-space:nowrap">Opacidad relleno</label>
+        <input type="range" id="spt-fill-opacity" min="0" max="100" value="100" oninput="document.getElementById('spt-fill-opacity-val').textContent=this.value+'%';updateModalPreview()"/>
+        <span class="opacity-val" id="spt-fill-opacity-val">100%</span>
+      </div>
+    </div>
+
+    <div class="modal-actions">
+      <button class="btn" onclick="closeModal()">Cancelar</button>
+      <button class="btn primary" onclick="saveItem()" id="modal-save-btn">➕ Agregar</button>
+    </div>
+  </div>
+</div>
+
+
+<!-- MODAL CATÁLOGO -->
+<div class="overlay" id="template-overlay">
+  <div class="modal-box catalog-modal">
+    <div class="catalog-header">
+      <h2 style="font-size:16px;margin:0 0 4px">📚 Catálogo de Simbología</h2>
+      <p style="font-size:11px;color:#666;margin:0">Seleccioná los elementos que querés agregar a tu leyenda actual.</p>
+    </div>
+    <div class="catalog-body">
+      <!-- Sidebar categorías -->
+      <div class="catalog-sidebar" id="cat-sidebar">
+        <div class="cat-tab active" data-cat="geologia"     onclick="switchCat('geologia',this)">🪨 Litología</div>
+        <div class="cat-tab"       data-cat="estructural"   onclick="switchCat('estructural',this)">📐 Estructural</div>
+        <div class="cat-tab"       data-cat="suelos"        onclick="switchCat('suelos',this)">🌱 Suelos / Cobertura</div>
+        <div class="cat-tab"       data-cat="vias"          onclick="switchCat('vias',this)">🛣️ Vías y Transporte</div>
+        <div class="cat-tab"       data-cat="mineria"       onclick="switchCat('mineria',this)">⛏️ Minería</div>
+        <div class="cat-tab"       data-cat="hidrogeologia" onclick="switchCat('hidrogeologia',this)">💧 Hidrogeología</div>
+        <div style="border-top:1px solid var(--bord);margin:8px 0"></div>
+        <div class="cat-tab"       data-cat="all"           onclick="switchCat('all',this)">🔎 Todos</div>
+      </div>
+      <!-- Items panel -->
+      <div class="catalog-items" id="cat-items-panel">
+        <!-- filled by JS -->
+      </div>
+    </div>
+    <div class="catalog-footer">
+      <span class="sel-count" id="cat-sel-count">0 seleccionados</span>
+      <div style="display:flex;gap:8px">
+        <button class="btn" onclick="closeCatalog()">Cancelar</button>
+        <button class="btn primary" onclick="addCatalogSelected()" id="cat-add-btn" disabled>✚ Agregar a leyenda</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL CONFIRMACIÓN ELIMINAR -->
+<div class="overlay" id="confirm-overlay">
+  <div class="modal-box" style="width:340px;text-align:center">
+    <div style="font-size:28px;margin-bottom:10px">🗑</div>
+    <p id="confirm-msg" style="font-size:13px;color:#111;font-weight:600;margin-bottom:6px"></p>
+    <p style="font-size:11px;color:#888;margin-bottom:18px">Esta acción no se puede deshacer.</p>
+    <div style="display:flex;gap:10px;justify-content:center">
+      <button class="btn" onclick="cancelDelete()" style="min-width:90px">Cancelar</button>
+      <button class="btn danger" onclick="confirmDelete()" style="min-width:90px;background:#fff0f0">🗑 Eliminar</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+/* ══════════════════════════════════════════════════════
+   ESTADO EN MEMORIA (sin localStorage)
+══════════════════════════════════════════════════════ */
+let items = [];
+let editIdx = null;
+let currentType = 'poligono';
+
+// ── Toast ──────────────────────────────────────────
+let toastTimer;
+function toast(msg, type){
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.className = 'show' + (type ? ' ' + type : '');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.className = '', 2800);
+}
+
+/* ══════════════════════════════════════════════════════
+   HELPERS
+══════════════════════════════════════════════════════ */
+function getTitle(){ return document.getElementById('leg-title').value || 'LEYENDA'; }
+function getTitleSize(){ return +document.getElementById('leg-title-size').value || 16; }
+function getWidth(){ return Math.max(200, Math.min(700, +document.getElementById('leg-width').value || 320)); }
+
+// Convierte r,g,b a hex #rrggbb
+function rgbToHex(r,g,b){ return '#'+[r,g,b].map(v=>v.toString(16).padStart(2,'0')).join(''); }
+
+// Sincroniza desde el color picker nativo → hex + RGB + swatch
+function syncPicker(prefix){
+  const picker = document.getElementById(prefix+'-picker');
+  if(!picker) return;
+  const hex = picker.value; // "#rrggbb"
+  const [r,g,b] = parseColor(hex);
+  document.getElementById(prefix+'-r').value = r;
+  document.getElementById(prefix+'-g').value = g;
+  document.getElementById(prefix+'-b').value = b;
+  document.getElementById(prefix+'-prev').style.background = `rgb(${r},${g},${b})`;
+  const hexEl = document.getElementById(prefix+'-hex');
+  if(hexEl) hexEl.value = hex;
+}
+
+// Convierte valores R,G,B de los inputs en string "rgb(r,g,b)" y actualiza el swatch + hex + picker
+function syncRGB(prefix){
+  const r = clamp(+document.getElementById(prefix+'-r').value);
+  const g = clamp(+document.getElementById(prefix+'-g').value);
+  const b = clamp(+document.getElementById(prefix+'-b').value);
+  const hex = rgbToHex(r,g,b);
+  document.getElementById(prefix+'-prev').style.background = `rgb(${r},${g},${b})`;
+  const hexEl = document.getElementById(prefix+'-hex');
+  if(hexEl) hexEl.value = hex;
+  const pickerEl = document.getElementById(prefix+'-picker');
+  if(pickerEl) pickerEl.value = hex;
+  updateModalPreview();
+}
+// Lee el campo hex y actualiza R,G,B + swatch + picker
+function syncHex(prefix){
+  const hexEl = document.getElementById(prefix+'-hex');
+  if(!hexEl) return;
+  const val = hexEl.value.trim();
+  const hex = val.startsWith('#') ? val : '#'+val;
+  if(!/^#[0-9a-fA-F]{6}$/.test(hex)) return;
+  const [r,g,b] = parseColor(hex);
+  document.getElementById(prefix+'-r').value = r;
+  document.getElementById(prefix+'-g').value = g;
+  document.getElementById(prefix+'-b').value = b;
+  document.getElementById(prefix+'-prev').style.background = `rgb(${r},${g},${b})`;
+  const pickerEl = document.getElementById(prefix+'-picker');
+  if(pickerEl) pickerEl.value = hex;
+}
+
+/* ── Modal live preview ─────────────────────────────── */
+function updateModalPreview(){
+  const cv = document.getElementById('modal-preview-canvas');
+  if(!cv) return;
+  const ctx = cv.getContext('2d');
+  ctx.clearRect(0, 0, cv.width, cv.height);
+  ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, cv.width, cv.height);
+  const W = cv.width, H = cv.height;
+  const type = currentType;
+  if(type === 'grupo'){
+    ctx.fillStyle = '#e8f0fb';
+    ctx.fillRect(4, H/2-9, W-8, 18);
+    ctx.fillStyle = '#1a3a6c';
+    ctx.font = 'bold 10px Arial Narrow,Arial,sans-serif';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    const lbl = document.getElementById('f-label').value || 'GRUPO';
+    ctx.fillText(lbl.toUpperCase(), W/2, H/2);
+    return;
+  }
+  const fakeItem = buildFakeItem();
+  const SYM_W = 50, SYM_H = 22;
+  const symX = 10, symY = (H - SYM_H) / 2;
+  if(type === 'poligono')   drawPolygonSym(ctx, symX, symY, SYM_W, SYM_H, fakeItem);
+  else if(type === 'linea') drawLineSym(ctx, symX, symY + SYM_H/2, symX + SYM_W, symY + SYM_H/2, fakeItem);
+  else if(type === 'punto') drawPointSym(ctx, symX + SYM_W/2, H/2, fakeItem);
+  const lbl = document.getElementById('f-label').value || '(etiqueta)';
+  ctx.fillStyle = '#111';
+  ctx.font = 'bold 10px Arial Narrow,Arial,sans-serif';
+  ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+  ctx.fillText(lbl, symX + SYM_W + 8, H/2);
+}
+
+function buildFakeItem(){
+  const type = currentType;
+  let item = { type };
+  if(type === 'poligono'){
+    item.fill    = getRGB('sp-fill');
+    item.fillOpacity = (+document.getElementById('sp-fill-opacity').value) / 100;
+    item.stroke  = getRGB('sp-stroke');
+    item.strokeW = +document.getElementById('sp-stroke-w').value;
+    item.pattern = document.getElementById('sp-pattern').value;
+  } else if(type === 'linea'){
+    item.color     = getRGB('sl-color');
+    item.width     = +document.getElementById('sl-width').value;
+    item.lineStyle = getLineStyle();
+    item.color2    = getRGB('sl-color2');
+    item.width2    = +document.getElementById('sl-width2').value;
+  } else if(type === 'punto'){
+    item.shape  = getShape();
+    item.fill   = getRGB('spt-fill');
+    item.fillOpacity = (+document.getElementById('spt-fill-opacity').value) / 100;
+    item.stroke = getRGB('spt-stroke');
+    item.size   = +document.getElementById('spt-size').value;
+    item.fillOpacity = +document.getElementById('spt-fill-opacity').value / 100;
+  }
+  return item;
+}
+
+// Fija los tres inputs y el swatch a partir de un string "rgb(r,g,b)" o "#rrggbb"
+function setRGB(prefix, val){
+  const [r,g,b] = parseColor(val);
+  const hex = rgbToHex(r,g,b);
+  document.getElementById(prefix+'-r').value = r;
+  document.getElementById(prefix+'-g').value = g;
+  document.getElementById(prefix+'-b').value = b;
+  document.getElementById(prefix+'-prev').style.background = `rgb(${r},${g},${b})`;
+  const hexEl = document.getElementById(prefix+'-hex');
+  if(hexEl) hexEl.value = hex;
+  const pickerEl = document.getElementById(prefix+'-picker');
+  if(pickerEl) pickerEl.value = hex;
+}
+// Lee los inputs y devuelve "rgb(r,g,b)"
+function getRGB(prefix){
+  const r = clamp(+document.getElementById(prefix+'-r').value);
+  const g = clamp(+document.getElementById(prefix+'-g').value);
+  const b = clamp(+document.getElementById(prefix+'-b').value);
+  return `rgb(${r},${g},${b})`;
+}
+function clamp(v){ return Math.max(0, Math.min(255, isNaN(v)?0:Math.round(v))); }
+// Acepta "rgb(r,g,b)" o "#rrggbb" → [r,g,b]
+function parseColor(val){
+  if(!val) return [0,0,0];
+  const rgb = val.match(/rgb\((\d+),(\d+),(\d+)\)/);
+  if(rgb) return [+rgb[1], +rgb[2], +rgb[3]];
+  const hex = val.replace('#','');
+  if(hex.length===6){
+    return [parseInt(hex.slice(0,2),16), parseInt(hex.slice(2,4),16), parseInt(hex.slice(4,6),16)];
+  }
+  return [0,0,0];
+}
+function selLineStyle(el){
+  document.querySelectorAll('.line-style-opt').forEach(e => e.classList.remove('sel'));
+  el.classList.add('sel');
+  updateModalPreview();
+}
+function getLineStyle(){ return document.querySelector('.line-style-opt.sel')?.dataset.val || 'solid'; }
+function selShape(el){
+  document.querySelectorAll('.shape-opt').forEach(e => e.classList.remove('sel'));
+  el.classList.add('sel');
+  updateModalPreview();
+}
+function getShape(){ return document.querySelector('.shape-opt.sel')?.dataset.val || 'circle'; }
+
+/* ══════════════════════════════════════════════════════
+   MODAL
+══════════════════════════════════════════════════════ */
+function openModal(type, idx){
+  currentType = type || 'poligono';
+  editIdx = (idx !== undefined) ? idx : null;
+
+  ['poligono','linea','punto'].forEach(t => {
+    document.getElementById('sec-' + t).style.display = (t === currentType) ? '' : 'none';
+  });
+  document.getElementById('modal-preview-wrap').style.display = currentType === 'grupo' ? 'none' : '';
+
+  if(editIdx !== null){
+    const item = items[editIdx];
+    document.getElementById('modal-title').textContent = '✏️ Editar elemento';
+    document.getElementById('modal-save-btn').textContent = '💾 Guardar cambios';
+    document.getElementById('f-label').value = item.label || '';
+    document.getElementById('f-desc').value = item.desc || '';
+    currentType = item.type;
+    ['poligono','linea','punto'].forEach(t => {
+      document.getElementById('sec-' + t).style.display = (t === currentType) ? '' : 'none';
+    });
+    if(currentType === 'poligono'){
+      setRGB('sp-fill',   item.fill   || 'rgb(212,201,168)');
+      setRGB('sp-stroke', item.stroke || 'rgb(26,58,108)');
+      document.getElementById('sp-stroke-w').value = item.strokeW || 1;
+      document.getElementById('sp-pattern').value = item.pattern || 'solid';
+      const spOp = Math.round((item.fillOpacity??1)*100); document.getElementById('sp-fill-opacity').value=spOp; document.getElementById('sp-fill-opacity-val').textContent=spOp+'%';
+    } else if(currentType === 'linea'){
+      setRGB('sl-color',  item.color  || 'rgb(26,58,108)');
+      document.getElementById('sl-width').value = item.width || 2;
+      document.querySelectorAll('.line-style-opt').forEach(e => {
+        e.classList.toggle('sel', e.dataset.val === item.lineStyle);
+      });
+      setRGB('sl-color2', item.color2 || 'rgb(255,255,255)');
+      document.getElementById('sl-width2').value = item.width2 || 0;
+    } else if(currentType === 'punto'){
+      document.querySelectorAll('.shape-opt').forEach(e => {
+        e.classList.toggle('sel', e.dataset.val === item.shape);
+      });
+      setRGB('spt-fill',   item.fill   || 'rgb(26,58,108)');
+      setRGB('spt-stroke', item.stroke || 'rgb(255,255,255)');
+      document.getElementById('spt-size').value = item.size || 9;
+      const sptOp = Math.round((item.fillOpacity??1)*100); document.getElementById('spt-fill-opacity').value=sptOp; document.getElementById('spt-fill-opacity-val').textContent=sptOp+'%';
+    }
+  } else {
+    document.getElementById('modal-title').textContent =
+      currentType === 'poligono' ? '⬛ Nuevo Polígono' :
+      currentType === 'linea'    ? '— Nueva Línea'     :
+      currentType === 'grupo'    ? '≡ Nuevo Grupo/Subtítulo' : '● Nuevo Punto';
+    document.getElementById('modal-save-btn').textContent = '➕ Agregar';
+    document.getElementById('f-label').value = '';
+    document.getElementById('f-desc').value = '';
+    document.querySelectorAll('.line-style-opt').forEach((e,i) => e.classList.toggle('sel', i === 0));
+    document.querySelectorAll('.shape-opt').forEach((e,i) => e.classList.toggle('sel', i === 0));
+    document.getElementById('sl-width2').value = 0;
+  }
+
+  // Inicializar swatches en modo "nuevo"
+  syncRGB('sp-fill'); syncRGB('sp-stroke');
+  syncRGB('sl-color'); syncRGB('sl-color2');
+  syncRGB('spt-fill'); syncRGB('spt-stroke');
+
+  document.getElementById('item-overlay').classList.add('show');
+  document.getElementById('f-label').focus();
+  setTimeout(updateModalPreview, 50);
+}
+
+function closeModal(){
+  document.getElementById('item-overlay').classList.remove('show');
+  editIdx = null;
+}
+
+// Cerrar solo si se hace clic en el fondo oscuro, no en el contenido del modal
+document.getElementById('item-overlay').addEventListener('click', e => {
+  if(e.target === document.getElementById('item-overlay')) closeModal();
+});
+document.getElementById('template-overlay').addEventListener('click', e => {
+  if(e.target === document.getElementById('template-overlay')) document.getElementById('template-overlay').classList.remove('show');
+});
+document.querySelector('.modal-box').addEventListener('click', e => {
+  e.stopPropagation();
+});
+
+function saveItem(){
+  const label = document.getElementById('f-label').value.trim();
+  if(!label){ toast('⚠️ La etiqueta es obligatoria'); return; }
+  const desc = document.getElementById('f-desc').value.trim();
+
+  // Capturar tipo ANTES de cerrar el modal
+  const tipo = currentType;
+  const idx  = editIdx;
+
+  let item = { type: tipo, label, desc };
+
+  if(tipo === 'poligono'){
+    item.fill    = getRGB('sp-fill');
+    item.stroke  = getRGB('sp-stroke');
+    item.strokeW = +document.getElementById('sp-stroke-w').value;
+    item.pattern = document.getElementById('sp-pattern').value;
+    item.fillOpacity = +document.getElementById('sp-fill-opacity').value / 100;
+  } else if(tipo === 'linea'){
+    item.color     = getRGB('sl-color');
+    item.width     = +document.getElementById('sl-width').value;
+    item.lineStyle = getLineStyle();
+    item.color2    = getRGB('sl-color2');
+    item.width2    = +document.getElementById('sl-width2').value;
+  } else if(tipo === 'punto'){
+    item.shape  = getShape();
+    item.fill   = getRGB('spt-fill');
+    item.stroke = getRGB('spt-stroke');
+    item.size   = +document.getElementById('spt-size').value;
+    item.fillOpacity = +document.getElementById('spt-fill-opacity').value / 100;
+  }
+
+  // Primero modificar el array, luego cerrar
+  if(idx !== null){ items[idx] = item; }
+  else { items.push(item); }
+
+  closeModal();
+
+  const msg = idx !== null ? '✅ Elemento actualizado' : '✅ Elemento agregado';
+  toast(msg, 'ok');
+  renderItemList();
+  renderPreview();
+}
+
+
+/* ── Grupo / Subtítulo ──────────────────────────────── */
+function addGroup(){
+  currentType = 'grupo';
+  editIdx = null;
+  ['poligono','linea','punto'].forEach(t => {
+    document.getElementById('sec-' + t).style.display = 'none';
+  });
+  document.getElementById('modal-preview-wrap').style.display = 'none';
+  document.getElementById('modal-title').textContent = '≡ Nuevo Grupo / Subtítulo';
+  document.getElementById('modal-save-btn').textContent = '➕ Agregar grupo';
+  document.getElementById('f-label').value = '';
+  document.getElementById('f-desc').value = '';
+  document.getElementById('item-overlay').classList.add('show');
+  document.getElementById('f-label').focus();
+}
+
+/* ── Templates ───────────────────────────────────────── */
+function openTemplateModal(){ openCatalog(); }
+
+
+/* ══════════════════════════════════════════════════════
+   CATÁLOGO DE SIMBOLOGÍA
+══════════════════════════════════════════════════════ */
+const CATALOG = {
+  geologia: {
+    label:'🪨 Litología', items:[
+      {type:'grupo',label:'Depósitos Cuaternarios',desc:''},
+      {type:'poligono',label:'Depósito aluvial (Qh-al)',desc:'',fill:'rgb(242,243,201)',stroke:'rgb(100,100,100)',strokeW:0.5,pattern:'solid',fillOpacity:1},
+      {type:'poligono',label:'Depósito coluvial (Qh-co)',desc:'',fill:'rgb(210,230,180)',stroke:'rgb(100,100,100)',strokeW:0.5,pattern:'hatch',fillOpacity:1},
+      {type:'poligono',label:'Depósito fluvial (Qh-fl)',desc:'',fill:'rgb(198,226,240)',stroke:'rgb(100,100,100)',strokeW:0.5,pattern:'solid',fillOpacity:1},
+      {type:'poligono',label:'Depósito glaciar (Qh-gl)',desc:'',fill:'rgb(220,235,255)',stroke:'rgb(100,100,100)',strokeW:0.5,pattern:'dots',fillOpacity:1},
+      {type:'poligono',label:'Depósito eólico (Qh-eo)',desc:'',fill:'rgb(250,240,200)',stroke:'rgb(150,130,60)',strokeW:0.5,pattern:'geo_sandstone',fillOpacity:1},
+      {type:'grupo',label:'Rocas Sedimentarias',desc:''},
+      {type:'poligono',label:'Caliza (Ks-cz)',desc:'',fill:'rgb(200,230,220)',stroke:'rgb(50,100,80)',strokeW:0.5,pattern:'geo_limestone',fillOpacity:1},
+      {type:'poligono',label:'Arenisca fina (Ks-ar)',desc:'',fill:'rgb(240,220,170)',stroke:'rgb(120,90,40)',strokeW:0.5,pattern:'geo_sandstone',fillOpacity:1},
+      {type:'poligono',label:'Arenisca gruesa (Ks-arg)',desc:'',fill:'rgb(240,210,150)',stroke:'rgb(130,100,40)',strokeW:0.5,pattern:'geo_sandstone_coarse',fillOpacity:1},
+      {type:'poligono',label:'Lutita (Ks-lu)',desc:'',fill:'rgb(180,190,210)',stroke:'rgb(80,90,110)',strokeW:0.5,pattern:'geo_shale',fillOpacity:1},
+      {type:'poligono',label:'Conglomerado (Ks-cg)',desc:'',fill:'rgb(230,210,160)',stroke:'rgb(110,80,30)',strokeW:0.5,pattern:'geo_conglomerate',fillOpacity:1},
+      {type:'poligono',label:'Dolomita (Ks-do)',desc:'',fill:'rgb(210,240,220)',stroke:'rgb(60,110,80)',strokeW:0.5,pattern:'geo_dolomite',fillOpacity:1},
+      {type:'poligono',label:'Evaporita / Yeso (Ks-ev)',desc:'',fill:'rgb(255,245,220)',stroke:'rgb(160,140,60)',strokeW:0.5,pattern:'geo_evaporite',fillOpacity:1},
+      {type:'poligono',label:'Carbón (Ks-ca)',desc:'',fill:'rgb(80,80,90)',stroke:'rgb(30,30,40)',strokeW:0.5,pattern:'geo_coal',fillOpacity:1},
+      {type:'poligono',label:'Chert / Sílex (Ks-ch)',desc:'',fill:'rgb(210,220,200)',stroke:'rgb(80,100,70)',strokeW:0.5,pattern:'geo_chert',fillOpacity:1},
+      {type:'poligono',label:'Fosfato (Ks-fo)',desc:'',fill:'rgb(220,240,210)',stroke:'rgb(60,120,60)',strokeW:0.5,pattern:'geo_phosphate',fillOpacity:1},
+      {type:'grupo',label:'Rocas Ígneas',desc:''},
+      {type:'poligono',label:'Granito (Ks-gr)',desc:'',fill:'rgb(255,182,193)',stroke:'rgb(140,60,80)',strokeW:0.5,pattern:'geo_granite',fillOpacity:1},
+      {type:'poligono',label:'Granodiorita (Ks-gd)',desc:'',fill:'rgb(240,170,185)',stroke:'rgb(140,60,80)',strokeW:0.5,pattern:'geo_granite',fillOpacity:1},
+      {type:'poligono',label:'Andesita (Ks-an)',desc:'',fill:'rgb(210,160,180)',stroke:'rgb(120,60,90)',strokeW:0.5,pattern:'geo_rhyolite',fillOpacity:1},
+      {type:'poligono',label:'Basalto (Ks-ba)',desc:'',fill:'rgb(130,130,150)',stroke:'rgb(60,60,80)',strokeW:0.5,pattern:'geo_basalt',fillOpacity:1},
+      {type:'poligono',label:'Riolita (Ks-ri)',desc:'',fill:'rgb(230,190,200)',stroke:'rgb(140,80,90)',strokeW:0.5,pattern:'geo_rhyolite',fillOpacity:1},
+      {type:'poligono',label:'Toba volcánica (Ks-tv)',desc:'',fill:'rgb(240,220,200)',stroke:'rgb(130,100,70)',strokeW:0.5,pattern:'geo_tuff',fillOpacity:1},
+      {type:'poligono',label:'Pómez (Ks-pm)',desc:'',fill:'rgb(240,235,225)',stroke:'rgb(130,120,100)',strokeW:0.5,pattern:'geo_pumice',fillOpacity:1},
+      {type:'poligono',label:'Brecha volcánica (Ks-bv)',desc:'',fill:'rgb(210,175,165)',stroke:'rgb(120,70,60)',strokeW:0.5,pattern:'geo_breccia',fillOpacity:1},
+      {type:'grupo',label:'Rocas Metamórficas',desc:''},
+      {type:'poligono',label:'Esquisto (Pm-es)',desc:'',fill:'rgb(200,195,215)',stroke:'rgb(90,85,110)',strokeW:0.5,pattern:'geo_schist',fillOpacity:1},
+      {type:'poligono',label:'Gneis (Pm-gn)',desc:'',fill:'rgb(185,175,200)',stroke:'rgb(80,70,100)',strokeW:0.5,pattern:'geo_gneiss',fillOpacity:1},
+      {type:'poligono',label:'Mármol (Pm-mr)',desc:'',fill:'rgb(245,240,230)',stroke:'rgb(120,110,100)',strokeW:0.5,pattern:'geo_marble',fillOpacity:1},
+    ]
+  },
+  estructural: {
+    label:'📐 Estructural', items:[
+      {type:'grupo',label:'Contactos',desc:''},
+      {type:'linea',label:'Contacto geológico',desc:'',color:'rgb(30,30,30)',width:2,lineStyle:'geo_contact',color2:'rgb(255,255,255)',width2:0},
+      {type:'linea',label:'Contacto inferido',desc:'',color:'rgb(80,80,80)',width:1.5,lineStyle:'geo_contact_inf',color2:'rgb(255,255,255)',width2:0},
+      {type:'linea',label:'Discordancia angular',desc:'',color:'rgb(50,50,50)',width:2,lineStyle:'geo_unconformity',color2:'rgb(255,255,255)',width2:0},
+      {type:'linea',label:'Lineamiento',desc:'',color:'rgb(100,100,100)',width:1,lineStyle:'geo_lineament',color2:'rgb(255,255,255)',width2:0},
+      {type:'grupo',label:'Fallas',desc:''},
+      {type:'linea',label:'Falla normal',desc:'',color:'rgb(200,0,0)',width:2,lineStyle:'geo_fault_normal',color2:'rgb(255,255,255)',width2:0},
+      {type:'linea',label:'Falla inversa',desc:'',color:'rgb(180,0,80)',width:2,lineStyle:'geo_fault_inverse',color2:'rgb(255,255,255)',width2:0},
+      {type:'linea',label:'Cabalgamiento / thrust',desc:'',color:'rgb(160,0,120)',width:2,lineStyle:'geo_fault_thrust',color2:'rgb(255,255,255)',width2:0},
+      {type:'linea',label:'Falla transcurrente',desc:'',color:'rgb(200,80,0)',width:2,lineStyle:'geo_fault_strike',color2:'rgb(255,255,255)',width2:0},
+      {type:'linea',label:'Falla inferida',desc:'',color:'rgb(180,50,50)',width:1.5,lineStyle:'geo_fault_inferred',color2:'rgb(255,255,255)',width2:0},
+      {type:'grupo',label:'Pliegues',desc:''},
+      {type:'linea',label:'Anticlinal',desc:'',color:'rgb(0,80,160)',width:2,lineStyle:'geo_anticline',color2:'rgb(255,255,255)',width2:0},
+      {type:'linea',label:'Sinclinal',desc:'',color:'rgb(0,120,180)',width:2,lineStyle:'geo_syncline',color2:'rgb(255,255,255)',width2:0},
+      {type:'linea',label:'Anticlinal volcado',desc:'',color:'rgb(0,60,140)',width:2,lineStyle:'geo_anticline_over',color2:'rgb(255,255,255)',width2:0},
+      {type:'linea',label:'Sinclinal volcado',desc:'',color:'rgb(0,100,160)',width:2,lineStyle:'geo_syncline_over',color2:'rgb(255,255,255)',width2:0},
+      {type:'linea',label:'Eje de pliegue',desc:'',color:'rgb(30,80,180)',width:1.5,lineStyle:'geo_fold_axis',color2:'rgb(255,255,255)',width2:0},
+      {type:'grupo',label:'Datos Estructurales',desc:''},
+      {type:'punto',label:'Rumbo y buzamiento',desc:'',shape:'geo_strike_dip',fill:'rgb(30,30,30)',stroke:'rgb(255,255,255)',size:12,fillOpacity:1},
+      {type:'punto',label:'Capa vertical',desc:'',shape:'geo_strike_vert',fill:'rgb(30,30,30)',stroke:'rgb(255,255,255)',size:12,fillOpacity:1},
+      {type:'punto',label:'Eje anticlinal (punto)',desc:'',shape:'geo_anticline_pt',fill:'rgb(0,80,160)',stroke:'rgb(255,255,255)',size:12,fillOpacity:1},
+      {type:'punto',label:'Eje sinclinal (punto)',desc:'',shape:'geo_syncline_pt',fill:'rgb(0,120,180)',stroke:'rgb(255,255,255)',size:12,fillOpacity:1},
+      {type:'punto',label:'Pliegue con inmersión',desc:'',shape:'geo_fold_plunge',fill:'rgb(0,80,160)',stroke:'rgb(255,255,255)',size:12,fillOpacity:1},
+      {type:'punto',label:'Punto de falla',desc:'',shape:'geo_fault_pt',fill:'rgb(200,0,0)',stroke:'rgb(255,255,255)',size:10,fillOpacity:1},
+      {type:'punto',label:'Muestra / afloramiento',desc:'',shape:'geo_sample',fill:'rgb(60,60,60)',stroke:'rgb(255,255,255)',size:10,fillOpacity:1},
+      {type:'punto',label:'Fósil / yacimiento paleont.',desc:'',shape:'geo_fossil',fill:'rgb(100,80,40)',stroke:'rgb(255,255,255)',size:12,fillOpacity:1},
+    ]
+  },
+  suelos: {
+    label:'🌱 Suelos', items:[
+      {type:'grupo',label:'Cobertura Vegetal',desc:''},
+      {type:'poligono',label:'Bosque denso',desc:'',fill:'rgb(34,139,34)',stroke:'rgb(20,80,20)',strokeW:0.5,pattern:'solid',fillOpacity:0.85},
+      {type:'poligono',label:'Bosque degradado',desc:'',fill:'rgb(107,175,107)',stroke:'rgb(20,80,20)',strokeW:0.5,pattern:'hatch',fillOpacity:0.85},
+      {type:'poligono',label:'Bosque secundario',desc:'',fill:'rgb(130,190,120)',stroke:'rgb(40,100,30)',strokeW:0.5,pattern:'hatch_back',fillOpacity:0.85},
+      {type:'poligono',label:'Pastizal / Herbazal',desc:'',fill:'rgb(190,230,120)',stroke:'rgb(80,120,40)',strokeW:0.5,pattern:'solid',fillOpacity:1},
+      {type:'poligono',label:'Matorral / Arbustivo',desc:'',fill:'rgb(150,200,100)',stroke:'rgb(70,120,40)',strokeW:0.5,pattern:'hatch_back',fillOpacity:0.9},
+      {type:'poligono',label:'Cultivos agrícolas',desc:'',fill:'rgb(255,220,100)',stroke:'rgb(140,100,30)',strokeW:0.5,pattern:'dots',fillOpacity:1},
+      {type:'grupo',label:'Otras Coberturas',desc:''},
+      {type:'poligono',label:'Zona urbana',desc:'',fill:'rgb(220,180,140)',stroke:'rgb(100,60,30)',strokeW:1,pattern:'cross_diag',fillOpacity:1},
+      {type:'poligono',label:'Área erosionada',desc:'',fill:'rgb(210,180,150)',stroke:'rgb(130,90,50)',strokeW:0.5,pattern:'geo_sandstone_coarse',fillOpacity:1},
+      {type:'poligono',label:'Cuerpo de agua',desc:'',fill:'rgb(100,180,240)',stroke:'rgb(30,100,180)',strokeW:1,pattern:'solid',fillOpacity:0.8},
+      {type:'poligono',label:'Bofedal / Humedal',desc:'',fill:'rgb(140,200,200)',stroke:'rgb(40,120,120)',strokeW:0.5,pattern:'wave',fillOpacity:0.85},
+      {type:'poligono',label:'Glaciar / Nieve',desc:'',fill:'rgb(230,245,255)',stroke:'rgb(100,160,220)',strokeW:0.5,pattern:'dots',fillOpacity:0.8},
+    ]
+  },
+  vias: {
+    label:'🛣️ Vías', items:[
+      {type:'grupo',label:'Vías de Comunicación',desc:''},
+      {type:'linea',label:'Carretera asfaltada',desc:'',color:'rgb(60,60,60)',width:3,lineStyle:'solid',color2:'rgb(255,220,0)',width2:1},
+      {type:'linea',label:'Carretera afirmada',desc:'',color:'rgb(180,120,50)',width:2.5,lineStyle:'solid',color2:'rgb(255,255,255)',width2:0},
+      {type:'linea',label:'Trocha carrozable',desc:'',color:'rgb(200,150,80)',width:1.5,lineStyle:'dashed',color2:'rgb(255,255,255)',width2:0},
+      {type:'linea',label:'Camino de herradura',desc:'',color:'rgb(160,100,50)',width:1,lineStyle:'dotted',color2:'rgb(255,255,255)',width2:0},
+      {type:'linea',label:'Ferrocarril',desc:'',color:'rgb(40,40,40)',width:2,lineStyle:'railroad',color2:'rgb(255,255,255)',width2:0},
+      {type:'linea',label:'Trocha peatonal',desc:'',color:'rgb(180,130,80)',width:1,lineStyle:'dashdot',color2:'rgb(255,255,255)',width2:0},
+      {type:'grupo',label:'Hidrografía',desc:''},
+      {type:'linea',label:'Río principal',desc:'',color:'rgb(30,100,200)',width:3,lineStyle:'river',color2:'rgb(255,255,255)',width2:0},
+      {type:'linea',label:'Quebrada / Afluente',desc:'',color:'rgb(80,150,220)',width:1.5,lineStyle:'solid',color2:'rgb(255,255,255)',width2:0},
+      {type:'linea',label:'Canal de riego',desc:'',color:'rgb(60,130,200)',width:1.5,lineStyle:'dashed',color2:'rgb(255,255,255)',width2:0},
+      {type:'grupo',label:'Puntos de Referencia',desc:''},
+      {type:'punto',label:'Capital de distrito',desc:'',shape:'circle',fill:'rgb(26,58,108)',stroke:'rgb(255,255,255)',size:10,fillOpacity:1},
+      {type:'punto',label:'Centro poblado',desc:'',shape:'square',fill:'rgb(80,80,80)',stroke:'rgb(255,255,255)',size:8,fillOpacity:1},
+      {type:'punto',label:'Aeropuerto',desc:'',shape:'airport',fill:'rgb(40,40,40)',stroke:'rgb(255,255,255)',size:12,fillOpacity:1},
+      {type:'punto',label:'Iglesia / Templo',desc:'',shape:'church',fill:'rgb(80,40,120)',stroke:'rgb(255,255,255)',size:12,fillOpacity:1},
+    ]
+  },
+  mineria: {
+    label:'⛏️ Minería', items:[
+      {type:'grupo',label:'Concesiones',desc:''},
+      {type:'poligono',label:'Concesión minera metálica',desc:'',fill:'rgb(255,200,50)',stroke:'rgb(180,120,0)',strokeW:1,pattern:'hatch',fillOpacity:0.7},
+      {type:'poligono',label:'Concesión no metálica',desc:'',fill:'rgb(210,180,255)',stroke:'rgb(120,60,180)',strokeW:1,pattern:'hatch_back',fillOpacity:0.7},
+      {type:'poligono',label:'Área de exploración',desc:'',fill:'rgb(255,160,80)',stroke:'rgb(180,80,0)',strokeW:1,pattern:'dots',fillOpacity:0.6},
+      {type:'poligono',label:'Área de explotación',desc:'',fill:'rgb(255,120,40)',stroke:'rgb(180,60,0)',strokeW:1,pattern:'hatch',fillOpacity:0.8},
+      {type:'grupo',label:'Infraestructura',desc:''},
+      {type:'poligono',label:'Botadero / Desmonte',desc:'',fill:'rgb(160,130,100)',stroke:'rgb(80,60,40)',strokeW:1,pattern:'geo_breccia',fillOpacity:1},
+      {type:'poligono',label:'Presa de relaves',desc:'',fill:'rgb(180,100,100)',stroke:'rgb(120,40,40)',strokeW:1,pattern:'dots_large',fillOpacity:0.9},
+      {type:'poligono',label:'Plataforma / Pad',desc:'',fill:'rgb(200,185,160)',stroke:'rgb(100,80,50)',strokeW:1,pattern:'cross',fillOpacity:0.9},
+      {type:'grupo',label:'Puntos de Control',desc:''},
+      {type:'punto',label:'Bocamina / Labor',desc:'',shape:'mine',fill:'rgb(80,50,20)',stroke:'rgb(255,255,255)',size:12,fillOpacity:1},
+      {type:'punto',label:'Sondaje / Perforación',desc:'',shape:'geo_drill',fill:'rgb(180,60,0)',stroke:'rgb(255,255,255)',size:11,fillOpacity:1},
+      {type:'punto',label:'Yacimiento mineral',desc:'',shape:'geo_mineral_pt',fill:'rgb(200,160,0)',stroke:'rgb(255,255,255)',size:11,fillOpacity:1},
+      {type:'punto',label:'Cantera',desc:'',shape:'geo_quarry',fill:'rgb(120,100,60)',stroke:'rgb(255,255,255)',size:10,fillOpacity:1},
+      {type:'punto',label:'Planta de beneficio',desc:'',shape:'square',fill:'rgb(200,50,50)',stroke:'rgb(255,255,255)',size:10,fillOpacity:1},
+      {type:'punto',label:'Depósito de relaves',desc:'',shape:'dam',fill:'rgb(180,80,80)',stroke:'rgb(255,255,255)',size:12,fillOpacity:1},
+    ]
+  },
+  hidrogeologia: {
+    label:'💧 Hidrogeología', items:[
+      {type:'grupo',label:'Unidades Acuíferas',desc:''},
+      {type:'poligono',label:'Acuífero libre',desc:'',fill:'rgb(180,220,255)',stroke:'rgb(30,100,200)',strokeW:0.5,pattern:'geo_sandstone',fillOpacity:0.85},
+      {type:'poligono',label:'Acuífero confinado',desc:'',fill:'rgb(140,190,240)',stroke:'rgb(30,80,180)',strokeW:0.5,pattern:'geo_shale',fillOpacity:0.85},
+      {type:'poligono',label:'Zona de recarga',desc:'',fill:'rgb(160,240,180)',stroke:'rgb(20,140,60)',strokeW:0.5,pattern:'hatch',fillOpacity:0.75},
+      {type:'poligono',label:'Zona impermeable',desc:'',fill:'rgb(200,190,180)',stroke:'rgb(100,90,80)',strokeW:0.5,pattern:'geo_shale',fillOpacity:1},
+      {type:'poligono',label:'Zona de descarga',desc:'',fill:'rgb(200,235,255)',stroke:'rgb(30,120,200)',strokeW:0.5,pattern:'wave',fillOpacity:0.8},
+      {type:'grupo',label:'Hidrografía',desc:''},
+      {type:'linea',label:'Río principal',desc:'',color:'rgb(30,100,200)',width:3,lineStyle:'river',color2:'rgb(255,255,255)',width2:0},
+      {type:'linea',label:'Quebrada',desc:'',color:'rgb(80,150,220)',width:1.5,lineStyle:'solid',color2:'rgb(255,255,255)',width2:0},
+      {type:'linea',label:'Dirección flujo subterráneo',desc:'',color:'rgb(0,80,200)',width:1.5,lineStyle:'arrow',color2:'rgb(255,255,255)',width2:0},
+      {type:'grupo',label:'Puntos de Agua',desc:''},
+      {type:'punto',label:'Manantial / Puquio',desc:'',shape:'geo_hot_spring',fill:'rgb(0,120,200)',stroke:'rgb(255,255,255)',size:13,fillOpacity:1},
+      {type:'punto',label:'Pozo excavado',desc:'',shape:'well',fill:'rgb(30,80,160)',stroke:'rgb(255,255,255)',size:11,fillOpacity:1},
+      {type:'punto',label:'Pozo perforado',desc:'',shape:'geo_drill',fill:'rgb(0,60,140)',stroke:'rgb(255,255,255)',size:11,fillOpacity:1},
+      {type:'punto',label:'Aguas termales',desc:'',shape:'geo_hot_spring',fill:'rgb(220,80,0)',stroke:'rgb(255,255,255)',size:13,fillOpacity:1},
+      {type:'punto',label:'Muestra de agua',desc:'',shape:'geo_sample',fill:'rgb(30,100,200)',stroke:'rgb(255,255,255)',size:10,fillOpacity:1},
+    ]
+  },
+};
+
+let catalogSelected = new Set(); // Set of "catKey:itemIndex"
+let currentCat = 'geologia';
+
+function openCatalog(){
+  catalogSelected.clear();
+  updateCatSelCount();
+  renderCatItems(currentCat);
+  document.getElementById('template-overlay').classList.add('show');
+}
+function closeCatalog(){
+  document.getElementById('template-overlay').classList.remove('show');
+}
+
+function switchCat(cat, el){
+  currentCat = cat;
+  document.querySelectorAll('.cat-tab').forEach(t => t.classList.remove('active'));
+  el.classList.add('active');
+  renderCatItems(cat);
+}
+
+function renderCatItems(cat){
+  const panel = document.getElementById('cat-items-panel');
+  let html = '';
+  const cats = cat === 'all' ? Object.keys(CATALOG) : [cat];
+
+  cats.forEach(key => {
+    const section = CATALOG[key];
+    if(cat === 'all'){
+      html += `<div class="cat-section-title">${section.label}</div>`;
+    }
+    section.items.forEach((item, idx) => {
+      const selKey = key+':'+idx;
+      const checked = catalogSelected.has(selKey);
+      const isGrp = item.type === 'grupo';
+      const badgeType = isGrp ? 'grupo' : item.type;
+      const badgeLabel = item.type==='poligono'?'Pol':item.type==='linea'?'Lín':item.type==='grupo'?'Grp':'Pto';
+      html += `<div class="cat-item${checked?' selected':''}" onclick="toggleCatItem('${key}',${idx},this)">
+        <input type="checkbox" ${checked?'checked':''} onclick="event.stopPropagation();toggleCatItem('${key}',${idx},this.closest('.cat-item'))"/>
+        <canvas id="cat-cv-${key}-${idx}" width="${isGrp?100:48}" height="20" style="width:${isGrp?100:48}px;height:20px"></canvas>
+        <span class="cat-item-label">${item.label}</span>
+        <span class="cat-item-badge ${badgeType}">${badgeLabel}</span>
+      </div>`;
+    });
+  });
+
+  panel.innerHTML = html;
+
+  // Render all small canvases
+  cats.forEach(key => {
+    CATALOG[key].items.forEach((item, idx) => {
+      requestAnimationFrame(() => renderCatCanvas(key, idx, item));
+    });
+  });
+}
+
+function renderCatCanvas(key, idx, item){
+  const cv = document.getElementById('cat-cv-'+key+'-'+idx);
+  if(!cv) return;
+  const ctx = cv.getContext('2d');
+  const W = cv.width, H = cv.height;
+  ctx.clearRect(0,0,W,H);
+  ctx.fillStyle='#fff'; ctx.fillRect(0,0,W,H);
+  if(item.type === 'grupo'){
+    ctx.fillStyle='rgba(26,58,108,0.08)'; ctx.fillRect(0,0,W,H);
+    ctx.fillStyle='#1a3a6c'; ctx.font='bold 7px Arial Narrow,Arial,sans-serif';
+    ctx.textAlign='center'; ctx.textBaseline='middle';
+    ctx.fillText('— GRUPO —', W/2, H/2);
+  } else if(item.type === 'poligono'){
+    drawPolygonSym(ctx, 1, 1, W-2, H-2, item);
+  } else if(item.type === 'linea'){
+    drawLineSym(ctx, 2, H/2, W-2, H/2, item);
+  } else if(item.type === 'punto'){
+    drawPointSym(ctx, W/2, H/2, item);
+  }
+}
+
+function toggleCatItem(key, idx, rowEl){
+  const selKey = key+':'+idx;
+  const cb = rowEl.querySelector('input[type=checkbox]');
+  if(catalogSelected.has(selKey)){
+    catalogSelected.delete(selKey);
+    rowEl.classList.remove('selected');
+    if(cb) cb.checked = false;
+  } else {
+    catalogSelected.add(selKey);
+    rowEl.classList.add('selected');
+    if(cb) cb.checked = true;
+  }
+  updateCatSelCount();
+}
+
+function updateCatSelCount(){
+  const n = catalogSelected.size;
+  document.getElementById('cat-sel-count').textContent = n === 0 ? 'Nada seleccionado' : n + (n===1?' elemento seleccionado':' elementos seleccionados');
+  document.getElementById('cat-add-btn').disabled = n === 0;
+}
+
+function addCatalogSelected(){
+  const toAdd = [];
+  // Iterate in stable order: by catalog key then index
+  Object.keys(CATALOG).forEach(key => {
+    CATALOG[key].items.forEach((item, idx) => {
+      if(catalogSelected.has(key+':'+idx)){
+        toAdd.push(JSON.parse(JSON.stringify(item)));
+      }
+    });
+  });
+  items.push(...toAdd);
+  closeCatalog();
+  renderItemList(); renderPreview();
+  toast('✅ '+toAdd.length+' elemento'+(toAdd.length===1?' agregado':'s agregados')+' a la leyenda','ok');
+}
+
+function loadTemplate(name){
+  const cat = CATALOG[name];
+  if(!cat) return;
+  items = JSON.parse(JSON.stringify(cat.items));
+  closeCatalog();
+  renderItemList(); renderPreview();
+  toast('✅ Plantilla cargada — '+items.length+' elementos','ok');
+}
+
+
+function symPreviewHTML(item){
+  const W = 36, H = 20;
+  const c = document.createElement('canvas'); c.width = W; c.height = H;
+  const ctx = c.getContext('2d');
+  if(item.type === 'poligono')     drawPolygonSym(ctx, 0, 0, W, H, item);
+  else if(item.type === 'linea')   drawLineSym(ctx, 0, H/2, W, H/2, item);
+  else if(item.type === 'punto')   drawPointSym(ctx, W/2, H/2, item);
+  return `<img src="${c.toDataURL()}" width="${W}" height="${H}" style="display:block;border-radius:2px"/>`;
+}
+
+function renderItemList(){
+  const list = document.getElementById('item-list');
+  if(!items.length){
+    list.innerHTML = '<div class="empty-list">Sin elementos aún.<br>Agregá polígonos, líneas o puntos.</div>';
+    return;
+  }
+  list.innerHTML = items.map((item, i) => {
+    const isGrp = item.type === 'grupo';
+    const badge = item.type==='poligono'?'Pol':item.type==='linea'?'Lín':item.type==='grupo'?'Grp':'Pto';
+    const preview = isGrp ? `<span style="font-size:11px;color:#5a4a8a;font-weight:700;letter-spacing:1px">≡ ${item.label}</span>` : symPreviewHTML(item);
+    return `
+    <div class="legend-item-row ${isGrp?'is-group':''}" draggable="true" data-idx="${i}">
+      <span class="item-drag">⠿</span>
+      <div class="item-preview">${preview}</div>
+      ${isGrp ? '' : `<span class="item-label" title="${item.label}">${item.label}</span>`}
+      <span class="item-type-badge ${item.type}" style="${isGrp?'background:#d0e0f8;color:#1a3a6c':''}">${badge}</span>
+      <div class="item-actions">
+        <button class="item-btn edit" onclick="openModal('${item.type}',${i})" title="Editar">✏️</button>
+        <button class="item-btn del"  onclick="deleteItem(${i})"               title="Eliminar">🗑</button>
+      </div>
+    </div>
+  `;
+  }).join('');
+  initDragDrop();
+}
+
+let pendingDeleteIdx = null;
+function deleteItem(i){
+  pendingDeleteIdx = i;
+  document.getElementById('confirm-msg').textContent = '¿Eliminar "' + items[i].label + '"?';
+  document.getElementById('confirm-overlay').classList.add('show');
+}
+function confirmDelete(){
+  if(pendingDeleteIdx !== null){
+    items.splice(pendingDeleteIdx, 1);
+    pendingDeleteIdx = null;
+    renderItemList(); renderPreview();
+    toast('🗑 Elemento eliminado');
+  }
+  document.getElementById('confirm-overlay').classList.remove('show');
+}
+function cancelDelete(){
+  pendingDeleteIdx = null;
+  document.getElementById('confirm-overlay').classList.remove('show');
+}
+
+/* ══════════════════════════════════════════════════════
+   DRAG & DROP
+══════════════════════════════════════════════════════ */
+function initDragDrop(){
+  const rows = document.querySelectorAll('.legend-item-row');
+  let dragIdx = null;
+  rows.forEach(row => {
+    row.addEventListener('dragstart', e => { dragIdx = +row.dataset.idx; row.classList.add('dragging'); e.dataTransfer.effectAllowed = 'move'; });
+    row.addEventListener('dragend',   () => { row.classList.remove('dragging'); rows.forEach(r => r.classList.remove('drag-over')); });
+    row.addEventListener('dragover',  e => { e.preventDefault(); rows.forEach(r => r.classList.remove('drag-over')); row.classList.add('drag-over'); });
+    row.addEventListener('drop',      e => {
+      e.preventDefault(); row.classList.remove('drag-over');
+      const dropIdx = +row.dataset.idx;
+      if(dragIdx === null || dragIdx === dropIdx) return;
+      const item = items.splice(dragIdx, 1)[0];
+      items.splice(dropIdx, 0, item);
+      dragIdx = null;
+      renderItemList(); renderPreview();
+    });
+  });
+}
+
+/* ══════════════════════════════════════════════════════
+   CANVAS PRIMITIVES
+══════════════════════════════════════════════════════ */
+const FC = "'Arial Narrow',Arial,sans-serif";
+
+function drawPolygonSym(ctx, x, y, w, h, item){
+  const fill = item.fill || '#D4C9A8';
+  const stroke = item.stroke || '#1a3a6c';
+  const sw = item.strokeW || 1;
+  const pat = item.pattern || 'solid';
+  ctx.save();
+  ctx.beginPath(); ctx.rect(x, y, w, h); ctx.clip();
+  ctx.globalAlpha = item.fillOpacity ?? 1;
+  ctx.fillStyle = fill; ctx.fillRect(x, y, w, h);
+  ctx.globalAlpha = 1;
+
+  const pc = 'rgba(0,0,0,0.28)';
+  ctx.strokeStyle = pc; ctx.lineWidth = 0.8;
+
+  if(pat === 'hatch'){
+    const sp = 5;
+    for(let xi = x - h; xi < x + w + h; xi += sp){
+      ctx.beginPath(); ctx.moveTo(xi, y); ctx.lineTo(xi + h, y + h); ctx.stroke();
+    }
+  } else if(pat === 'hatch_back'){
+    const sp = 5;
+    for(let xi = x - h; xi < x + w + h; xi += sp){
+      ctx.beginPath(); ctx.moveTo(xi + h, y); ctx.lineTo(xi, y + h); ctx.stroke();
+    }
+  } else if(pat === 'cross'){
+    const sp = 5;
+    for(let xi = x - h; xi < x + w + h; xi += sp){
+      ctx.beginPath(); ctx.moveTo(xi, y); ctx.lineTo(xi + h, y + h); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(xi + h, y); ctx.lineTo(xi, y + h); ctx.stroke();
+    }
+  } else if(pat === 'cross_diag'){
+    const sp = 6;
+    for(let dy = y; dy <= y + h + sp; dy += sp){
+      ctx.beginPath(); ctx.moveTo(x, dy); ctx.lineTo(x + w, dy); ctx.stroke();
+    }
+    for(let dx = x; dx <= x + w + sp; dx += sp){
+      ctx.beginPath(); ctx.moveTo(dx, y); ctx.lineTo(dx, y + h); ctx.stroke();
+    }
+  } else if(pat === 'horizontal'){
+    const sp = 5;
+    for(let dy = y + sp; dy < y + h; dy += sp){
+      ctx.beginPath(); ctx.moveTo(x, dy); ctx.lineTo(x + w, dy); ctx.stroke();
+    }
+  } else if(pat === 'vertical'){
+    const sp = 5;
+    for(let dx = x + sp; dx < x + w; dx += sp){
+      ctx.beginPath(); ctx.moveTo(dx, y); ctx.lineTo(dx, y + h); ctx.stroke();
+    }
+  } else if(pat === 'dots'){
+    ctx.fillStyle = pc;
+    for(let dy = y + 3; dy < y + h; dy += 5)
+      for(let dx = x + 3; dx < x + w; dx += 5){
+        ctx.beginPath(); ctx.arc(dx, dy, 1, 0, Math.PI*2); ctx.fill();
+      }
+  } else if(pat === 'dots_large'){
+    ctx.fillStyle = pc;
+    for(let dy = y + 4; dy < y + h; dy += 7)
+      for(let dx = x + 4; dx < x + w; dx += 7){
+        ctx.beginPath(); ctx.arc(dx, dy, 2, 0, Math.PI*2); ctx.fill();
+      }
+  } else if(pat === 'brick'){
+    const bh = 5, bw = 10;
+    for(let row = 0; row * bh < h + bh; row++){
+      const by = y + row * bh;
+      const offset = (row % 2 === 0) ? 0 : bw / 2;
+      ctx.beginPath(); ctx.moveTo(x, by); ctx.lineTo(x + w, by); ctx.stroke();
+      for(let dx = x - offset; dx < x + w + bw; dx += bw){
+        ctx.beginPath(); ctx.moveTo(dx, by); ctx.lineTo(dx, by + bh); ctx.stroke();
+      }
+    }
+  } else if(pat === 'dash'){
+    const sp = 5, dashLen = 4, gap = 3;
+    for(let dy = y + sp; dy < y + h; dy += sp){
+      for(let dx = x + 2; dx < x + w; dx += dashLen + gap){
+        ctx.beginPath(); ctx.moveTo(dx, dy); ctx.lineTo(Math.min(dx + dashLen, x + w), dy); ctx.stroke();
+      }
+    }
+  } else if(pat === 'wave'){
+    const sp = 6, amp = 2, wl = 8;
+    for(let row = 0; row * sp < h + sp; row++){
+      const by = y + row * sp;
+      ctx.beginPath();
+      for(let dx = x; dx <= x + w; dx++){
+        const wy = by + Math.sin((dx - x) / wl * Math.PI * 2) * amp;
+        if(dx === x) ctx.moveTo(dx, wy); else ctx.lineTo(dx, wy);
+      }
+      ctx.stroke();
+    }
+
+  // ══ TRAMAS GEOLÓGICAS ══════════════════════════════
+  } else if(pat === 'geo_limestone'){
+    // Caliza: filas de ladrillos con arco superior convexo
+    const bh = 6, bw = 12;
+    ctx.lineWidth = 0.7;
+    for(let row = 0; row * bh < h + bh; row++){
+      const by = y + row * bh;
+      const off = (row % 2 === 0) ? 0 : bw / 2;
+      ctx.beginPath(); ctx.moveTo(x, by); ctx.lineTo(x + w, by); ctx.stroke();
+      for(let dx = x - off; dx < x + w + bw; dx += bw){
+        // arco convexo hacia arriba en cada ladrillo
+        ctx.beginPath();
+        ctx.moveTo(dx, by);
+        ctx.bezierCurveTo(dx + bw*0.3, by - 2.5, dx + bw*0.7, by - 2.5, dx + bw, by);
+        ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(dx + bw, by); ctx.lineTo(dx + bw, by + bh); ctx.stroke();
+      }
+    }
+
+  } else if(pat === 'geo_sandstone'){
+    // Arenisca fina: puntos muy pequeños y densos en patrón regular
+    ctx.fillStyle = pc;
+    const sp = 3;
+    for(let dy = y + 2; dy < y + h; dy += sp)
+      for(let dx = x + (Math.floor((dy-y)/sp)%2 === 0 ? 2 : 3.5); dx < x + w; dx += sp){
+        ctx.beginPath(); ctx.arc(dx, dy, 0.6, 0, Math.PI*2); ctx.fill();
+      }
+
+  } else if(pat === 'geo_sandstone_coarse'){
+    // Arenisca gruesa: puntos medianos con variación aleatoria
+    ctx.fillStyle = pc;
+    // usar función seeded para reproducibilidad
+    let rnd = 42;
+    const rand = () => { rnd = (rnd * 1664525 + 1013904223) & 0xffffffff; return (rnd >>> 0) / 0xffffffff; };
+    const sp = 5;
+    for(let dy = y + 3; dy < y + h; dy += sp)
+      for(let dx = x + 3; dx < x + w; dx += sp){
+        const ox = (rand() - 0.5) * 2, oy = (rand() - 0.5) * 2;
+        const r  = 0.7 + rand() * 1.1;
+        ctx.beginPath(); ctx.arc(dx + ox, dy + oy, r, 0, Math.PI*2); ctx.fill();
+      }
+
+  } else if(pat === 'geo_shale'){
+    // Lutita: líneas horizontales muy finas y juntas
+    ctx.lineWidth = 0.5;
+    const sp = 3;
+    for(let dy = y + sp; dy < y + h; dy += sp){
+      ctx.beginPath(); ctx.moveTo(x, dy); ctx.lineTo(x + w, dy); ctx.stroke();
+    }
+
+  } else if(pat === 'geo_conglomerate'){
+    // Conglomerado: círculos de tamaño variable (rodados)
+    ctx.lineWidth = 0.7;
+    const radii = [4, 3, 2.5, 3.5, 2, 4.5];
+    const positions = [
+      [0.12,0.3],[0.35,0.55],[0.6,0.25],[0.8,0.6],[0.22,0.75],[0.55,0.75],[0.75,0.25]
+    ];
+    positions.forEach(([px,py], i) => {
+      const r = radii[i % radii.length];
+      const cx2 = x + px * w, cy2 = y + py * h;
+      ctx.beginPath(); ctx.arc(cx2, cy2, r, 0, Math.PI*2); ctx.stroke();
+    });
+
+  } else if(pat === 'geo_evaporite'){
+    // Evaporita: pequeñas cruces en cuadrícula
+    ctx.lineWidth = 0.7;
+    const sp = 7, arm = 2;
+    for(let dy = y + sp; dy < y + h; dy += sp)
+      for(let dx = x + sp; dx < x + w; dx += sp){
+        ctx.beginPath(); ctx.moveTo(dx - arm, dy); ctx.lineTo(dx + arm, dy); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(dx, dy - arm); ctx.lineTo(dx, dy + arm); ctx.stroke();
+      }
+
+  } else if(pat === 'geo_coal'){
+    // Carbón: rayas diagonales muy densas y oscuras
+    ctx.strokeStyle = 'rgba(0,0,0,0.45)';
+    ctx.lineWidth = 0.7;
+    const sp = 3;
+    for(let xi = x - h; xi < x + w + h; xi += sp){
+      ctx.beginPath(); ctx.moveTo(xi, y); ctx.lineTo(xi + h, y + h); ctx.stroke();
+    }
+
+  } else if(pat === 'geo_granite'){
+    // Granito: puntos + cruces pequeñas irregulares (textura ígnea)
+    ctx.fillStyle = pc; ctx.lineWidth = 0.6;
+    let rnd2 = 17;
+    const rand2 = () => { rnd2 = (rnd2 * 1664525 + 1013904223) & 0xffffffff; return (rnd2 >>> 0) / 0xffffffff; };
+    const n = Math.floor(w * h / 18);
+    for(let i = 0; i < n; i++){
+      const px = x + rand2() * w, py = y + rand2() * h;
+      if(i % 3 === 0){
+        const arm = 1.2;
+        ctx.beginPath(); ctx.moveTo(px-arm, py); ctx.lineTo(px+arm, py); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(px, py-arm); ctx.lineTo(px, py+arm); ctx.stroke();
+      } else {
+        ctx.beginPath(); ctx.arc(px, py, 0.8, 0, Math.PI*2); ctx.fill();
+      }
+    }
+
+  } else if(pat === 'geo_basalt'){
+    // Basalto: malla hexagonal
+    ctx.lineWidth = 0.6;
+    const hr = 6, hh = hr * Math.sqrt(3) / 2;
+    for(let row = 0; row * hh * 2 < h + hh * 2; row++){
+      for(let col = 0; col * hr * 3 < w + hr * 3; col++){
+        const offX = (row % 2 === 0) ? 0 : hr * 1.5;
+        const hx = x + col * hr * 3 + offX;
+        const hy = y + row * hh * 2;
+        ctx.beginPath();
+        for(let a = 0; a < 6; a++){
+          const ang = (a * 60 - 30) * Math.PI / 180;
+          const px = hx + hr * Math.cos(ang), py = hy + hr * Math.sin(ang);
+          a === 0 ? ctx.moveTo(px, py) : ctx.lineTo(px, py);
+        }
+        ctx.closePath(); ctx.stroke();
+      }
+    }
+
+  } else if(pat === 'geo_rhyolite'){
+    // Riolita: pequeños triángulos dispersos (flujo volcánico)
+    ctx.lineWidth = 0.6;
+    const positions2 = [
+      [0.1,0.2],[0.3,0.6],[0.55,0.2],[0.75,0.65],[0.2,0.85],
+      [0.45,0.45],[0.65,0.85],[0.88,0.3],[0.9,0.75]
+    ];
+    positions2.forEach(([px,py]) => {
+      const tx = x + px * w, ty = y + py * h, r = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(tx, ty - r);
+      ctx.lineTo(tx + r * 0.87, ty + r * 0.5);
+      ctx.lineTo(tx - r * 0.87, ty + r * 0.5);
+      ctx.closePath(); ctx.stroke();
+    });
+
+  } else if(pat === 'geo_tuff'){
+    // Toba volcánica: puntos pequeños + marcas de ceniza (asteriscos)
+    ctx.lineWidth = 0.6; ctx.fillStyle = pc;
+    const pos3 = [
+      [0.1,0.25],[0.3,0.7],[0.55,0.3],[0.75,0.6],[0.9,0.2],
+      [0.2,0.5],[0.45,0.85],[0.68,0.45],[0.85,0.8]
+    ];
+    pos3.forEach(([px,py], i) => {
+      const tx = x + px * w, ty = y + py * h;
+      if(i % 2 === 0){
+        ctx.beginPath(); ctx.arc(tx, ty, 1, 0, Math.PI*2); ctx.fill();
+      } else {
+        const arm = 1.8;
+        [0,60,120].forEach(deg => {
+          const rad = deg * Math.PI / 180;
+          ctx.beginPath();
+          ctx.moveTo(tx - Math.cos(rad)*arm, ty - Math.sin(rad)*arm);
+          ctx.lineTo(tx + Math.cos(rad)*arm, ty + Math.sin(rad)*arm);
+          ctx.stroke();
+        });
+      }
+    });
+
+  } else if(pat === 'geo_schist'){
+    // Esquisto: bandas oblicuas cortas y separadas (foliación)
+    ctx.lineWidth = 0.7;
+    const sp = 5, seg = 7;
+    for(let row = 0; row * sp < h + sp; row++){
+      const by = y + row * sp;
+      const off = (row % 2) * (seg * 0.8);
+      for(let dx = x - seg + off; dx < x + w + seg; dx += seg * 1.6){
+        ctx.beginPath();
+        ctx.moveTo(dx, by + 1);
+        ctx.lineTo(dx + seg, by - 1);
+        ctx.stroke();
+      }
+    }
+
+  } else if(pat === 'geo_gneiss'){
+    // Gneis: bandas alternadas claras/oscuras (metamorfismo)
+    const bh2 = 4;
+    for(let row = 0; row * bh2 < h + bh2; row++){
+      if(row % 2 === 0){
+        ctx.fillStyle = 'rgba(0,0,0,0.12)';
+        ctx.fillRect(x, y + row * bh2, w, bh2);
+      }
+    }
+    ctx.lineWidth = 0.4; ctx.strokeStyle = 'rgba(0,0,0,0.15)';
+    for(let row = 0; row * bh2 < h + bh2; row++){
+      const by = y + row * bh2;
+      ctx.beginPath(); ctx.moveTo(x, by); ctx.lineTo(x + w, by); ctx.stroke();
+    }
+
+  } else if(pat === 'geo_marble'){
+    ctx.lineWidth = 0.7;
+    const sp2 = 6;
+    for(let xi = x - h * 0.5; xi < x + w + h; xi += sp2){
+      ctx.beginPath();
+      for(let t = 0; t <= h; t += 0.5){
+        const px2 = xi + t + Math.sin(t * 0.35) * 2.5;
+        const py2 = y + t;
+        t === 0 ? ctx.moveTo(px2, py2) : ctx.lineTo(px2, py2);
+      }
+      ctx.stroke();
+    }
+
+  } else if(pat === 'geo_chert'){
+    // Chert/Sílex: astillas cortas angulosas en orientaciones aleatorias
+    ctx.lineWidth = 0.7;
+    let rnd3=99;
+    const r3=()=>{rnd3=(rnd3*1664525+1013904223)&0xffffffff;return(rnd3>>>0)/0xffffffff;};
+    const n3=Math.floor(w*h/12);
+    for(let i=0;i<n3;i++){
+      const px=x+r3()*w, py=y+r3()*h;
+      const ang=r3()*Math.PI, len2=2+r3()*4;
+      ctx.beginPath();
+      ctx.moveTo(px, py);
+      ctx.lineTo(px+Math.cos(ang)*len2, py+Math.sin(ang)*len2);
+      ctx.stroke();
+    }
+
+  } else if(pat === 'geo_dolomite'){
+    // Dolomita: pequeños rombos en cuadrícula
+    ctx.lineWidth = 0.6;
+    const sp3=8, rr=2.5;
+    for(let dy=y+sp3/2; dy<y+h; dy+=sp3)
+      for(let dx=x+sp3/2; dx<x+w; dx+=sp3){
+        ctx.beginPath();
+        ctx.moveTo(dx,dy-rr); ctx.lineTo(dx+rr,dy);
+        ctx.lineTo(dx,dy+rr); ctx.lineTo(dx-rr,dy);
+        ctx.closePath(); ctx.stroke();
+      }
+
+  } else if(pat === 'geo_salt'){
+    // Sal/Halita: cuadraditos pequeños rellenos en cuadrícula
+    ctx.fillStyle = pc;
+    const sp4=7, ss=1.5;
+    for(let dy=y+sp4/2; dy<y+h; dy+=sp4)
+      for(let dx=x+sp4/2; dx<x+w; dx+=sp4){
+        ctx.fillRect(dx-ss, dy-ss, ss*2, ss*2);
+      }
+
+  } else if(pat === 'geo_phosphate'){
+    // Fosfato: círculos pequeños huecos con punto central
+    ctx.lineWidth = 0.55;
+    const sp5=8, rc=2.2;
+    for(let dy=y+sp5/2; dy<y+h; dy+=sp5)
+      for(let dx=x+sp5/2; dx<x+w; dx+=sp5){
+        ctx.beginPath(); ctx.arc(dx,dy,rc,0,Math.PI*2); ctx.stroke();
+        ctx.fillStyle=pc; ctx.beginPath(); ctx.arc(dx,dy,0.5,0,Math.PI*2); ctx.fill();
+      }
+
+  } else if(pat === 'geo_breccia'){
+    // Brecha: polígonos angulosos irregulares (fragmentos)
+    ctx.lineWidth = 0.6;
+    const frags=[
+      [[0.05,0.1],[0.25,0.05],[0.3,0.22],[0.12,0.28]],
+      [[0.38,0.08],[0.55,0.05],[0.6,0.25],[0.42,0.3]],
+      [[0.68,0.05],[0.88,0.1],[0.85,0.28],[0.65,0.25]],
+      [[0.08,0.45],[0.3,0.38],[0.35,0.58],[0.1,0.62]],
+      [[0.42,0.4],[0.65,0.35],[0.62,0.6],[0.38,0.65]],
+      [[0.7,0.45],[0.9,0.38],[0.92,0.62],[0.72,0.68]],
+      [[0.05,0.72],[0.28,0.68],[0.32,0.88],[0.08,0.92]],
+      [[0.42,0.7],[0.62,0.65],[0.65,0.88],[0.4,0.95]],
+      [[0.7,0.72],[0.88,0.7],[0.9,0.9],[0.68,0.95]],
+    ];
+    frags.forEach(pts=>{
+      ctx.beginPath();
+      pts.forEach(([fx,fy],i)=>{
+        const px=x+fx*w, py=y+fy*h;
+        i===0?ctx.moveTo(px,py):ctx.lineTo(px,py);
+      });
+      ctx.closePath(); ctx.stroke();
+    });
+
+  } else if(pat === 'geo_pumice'){
+    // Pómez: círculos/elipses irregulares (burbujas de gas)
+    ctx.lineWidth = 0.6;
+    const bubbles=[
+      [0.12,0.2,3,2],[0.35,0.15,2.5,3],[0.6,0.22,3.5,2.5],[0.82,0.18,2,3],
+      [0.2,0.5,3,2.5],[0.48,0.52,2,3],[0.72,0.48,3,2],[0.9,0.55,2.5,2],
+      [0.08,0.78,2,3],[0.3,0.75,3.5,2],[0.55,0.8,2.5,3],[0.78,0.78,3,2.5],[0.92,0.82,2,2.5],
+    ];
+    bubbles.forEach(([bx,by,brx,bry])=>{
+      ctx.beginPath();
+      ctx.ellipse(x+bx*w, y+by*h, brx, bry, bx*Math.PI, 0, Math.PI*2);
+      ctx.stroke();
+    });
+  }
+
+  ctx.restore();
+  ctx.save();
+  ctx.strokeStyle = stroke; ctx.lineWidth = sw;
+  ctx.strokeRect(x + sw/2, y + sw/2, w - sw, h - sw);
+  ctx.restore();
+}
+
+function applyLineDash(ctx, style, width){
+  if(style === 'dashed')      ctx.setLineDash([width*4, width*3]);
+  else if(style === 'dotted') ctx.setLineDash([width, width*2]);
+  else if(style === 'dashdot')ctx.setLineDash([width*5, width*2, width, width*2]);
+  else if(style === 'longdash')   ctx.setLineDash([width*8, width*4]);
+  else if(style === 'dashdotdot') ctx.setLineDash([width*5, width*2, width, width*2, width, width*2]);
+  else ctx.setLineDash([]);
+}
+
+// Special drawn styles — not based on setLineDash
+const LINE_SPECIAL = new Set(['wave','zigzag','railroad','fault','ticks_up','ticks_down','river','arrow']);
+
+function drawLineSym(ctx, x1, y1, x2, y2, item){
+  ctx.save();
+  const col  = item.color  || '#1a3a6c';
+  const col2 = item.color2 || '#ffffff';
+  const w    = item.width  || 2;
+  const w2   = item.width2 || 0;
+  const style = item.lineStyle || 'solid';
+  const len  = x2 - x1;
+  const my   = (y1 + y2) / 2;  // midY
+
+  ctx.strokeStyle = col; ctx.lineWidth = w; ctx.setLineDash([]);
+
+  if(style === 'wave'){
+    // Sinusoidal curve
+    const amp = Math.max(2, w * 1.2), wl = 10;
+    ctx.beginPath();
+    for(let dx = 0; dx <= len; dx++){
+      const py = my + Math.sin((dx / wl) * Math.PI * 2) * amp;
+      dx === 0 ? ctx.moveTo(x1+dx, py) : ctx.lineTo(x1+dx, py);
+    }
+    ctx.stroke();
+
+  } else if(style === 'zigzag'){
+    const seg = 8, amp2 = Math.max(2.5, w * 1.3);
+    ctx.beginPath(); ctx.moveTo(x1, my);
+    let up = true;
+    for(let dx = seg/2; dx <= len; dx += seg/2){
+      ctx.lineTo(x1+dx, my + (up ? -amp2 : amp2));
+      up = !up;
+    }
+    ctx.lineTo(x2, my);
+    ctx.stroke();
+
+  } else if(style === 'railroad'){
+    // Backbone line
+    ctx.beginPath(); ctx.moveTo(x1, my); ctx.lineTo(x2, my); ctx.stroke();
+    // Cross-ties
+    const sp = 8, tl = w * 2.5;
+    ctx.lineWidth = w * 0.7;
+    for(let dx = x1 + sp/2; dx < x2; dx += sp){
+      ctx.beginPath(); ctx.moveTo(dx, my - tl); ctx.lineTo(dx, my + tl); ctx.stroke();
+    }
+
+  } else if(style === 'fault'){
+    // Main line + ticks on top (fault scarp)
+    ctx.beginPath(); ctx.moveTo(x1, my); ctx.lineTo(x2, my); ctx.stroke();
+    const sp = 9, tl = w * 2.5;
+    ctx.lineWidth = w * 0.8;
+    for(let dx = x1 + sp; dx < x2; dx += sp){
+      ctx.beginPath(); ctx.moveTo(dx, my); ctx.lineTo(dx - tl*0.5, my - tl); ctx.stroke();
+    }
+
+  } else if(style === 'ticks_up'){
+    ctx.beginPath(); ctx.moveTo(x1, my); ctx.lineTo(x2, my); ctx.stroke();
+    const sp = 7, tl = w * 2;
+    ctx.lineWidth = w * 0.7;
+    for(let dx = x1 + sp; dx < x2; dx += sp){
+      ctx.beginPath(); ctx.moveTo(dx, my); ctx.lineTo(dx, my - tl); ctx.stroke();
+    }
+
+  } else if(style === 'ticks_down'){
+    ctx.beginPath(); ctx.moveTo(x1, my); ctx.lineTo(x2, my); ctx.stroke();
+    const sp = 7, tl = w * 2;
+    ctx.lineWidth = w * 0.7;
+    for(let dx = x1 + sp; dx < x2; dx += sp){
+      ctx.beginPath(); ctx.moveTo(dx, my); ctx.lineTo(dx, my + tl); ctx.stroke();
+    }
+
+  } else if(style === 'river'){
+    // Wide, gentle double-wave suggesting a river/stream
+    const amp3 = Math.max(2, w), wl2 = 14;
+    ctx.lineWidth = w * 0.7;
+    [-1, 1].forEach(sign => {
+      ctx.beginPath();
+      for(let dx = 0; dx <= len; dx++){
+        const phase = sign === 1 ? Math.PI : 0;
+        const py = my + sign * (amp3 * 0.6) + Math.sin((dx / wl2) * Math.PI * 2 + phase) * amp3;
+        dx === 0 ? ctx.moveTo(x1+dx, py) : ctx.lineTo(x1+dx, py);
+      }
+      ctx.stroke();
+    });
+
+  } else if(style === 'arrow'){
+    // Dashed line with arrowhead at end
+    ctx.setLineDash([w*5, w*3]);
+    ctx.beginPath(); ctx.moveTo(x1, my); ctx.lineTo(x2 - w*3, my); ctx.stroke();
+    ctx.setLineDash([]);
+    // Arrowhead
+    const ah = w * 2.5;
+    ctx.beginPath();
+    ctx.moveTo(x2, my);
+    ctx.lineTo(x2 - ah*1.5, my - ah);
+    ctx.lineTo(x2 - ah*1.5, my + ah);
+    ctx.closePath(); ctx.fillStyle = col; ctx.fill();
+
+
+  // ══ GEOLOGÍA ESTRUCTURAL ════════════════════════════
+
+  } else if(style === 'geo_fault_normal'){
+    // Falla normal: línea gruesa + ticks en el bloque hundido (downthrown)
+    ctx.lineWidth = w * 1.1;
+    ctx.beginPath(); ctx.moveTo(x1, my); ctx.lineTo(x2, my); ctx.stroke();
+    ctx.lineWidth = w * 0.85;
+    const sp=10, tl=w*3.5;
+    for(let dx=x1+sp; dx<x2; dx+=sp){
+      ctx.beginPath(); ctx.moveTo(dx, my); ctx.lineTo(dx, my+tl); ctx.stroke();
+    }
+
+  } else if(style === 'geo_fault_inverse'){
+    // Falla inversa: línea + triángulos rellenos en el bloque cabalgante
+    ctx.lineWidth = w * 1.1;
+    ctx.beginPath(); ctx.moveTo(x1, my); ctx.lineTo(x2, my); ctx.stroke();
+    const sp=12, th=w*3, tw=w*2.2;
+    ctx.fillStyle = col;
+    for(let dx=x1+sp; dx<x2-tw; dx+=sp){
+      ctx.beginPath();
+      ctx.moveTo(dx, my);
+      ctx.lineTo(dx+tw, my);
+      ctx.lineTo(dx+tw/2, my-th);
+      ctx.closePath(); ctx.fill();
+    }
+
+  } else if(style === 'geo_fault_thrust'){
+    // Cabalgamiento / thrust: línea + dientes de sierra rellenos
+    ctx.lineWidth = w * 1.2;
+    ctx.beginPath(); ctx.moveTo(x1, my); ctx.lineTo(x2, my); ctx.stroke();
+    const sp=10, th=w*3.2, tw=w*2;
+    ctx.fillStyle = col;
+    for(let dx=x1+4; dx<x2-tw; dx+=sp){
+      ctx.beginPath();
+      ctx.moveTo(dx, my);
+      ctx.lineTo(dx+tw, my-th);
+      ctx.lineTo(dx+tw, my);
+      ctx.closePath(); ctx.fill();
+    }
+
+  } else if(style === 'geo_fault_strike'){
+    // Falla transcurrente: línea + medias flechas indicando movimiento sinestral
+    ctx.lineWidth = w;
+    ctx.beginPath(); ctx.moveTo(x1, my); ctx.lineTo(x2, my); ctx.stroke();
+    const ah=w*2.2;
+    // Flecha izquierda en x1+tercio
+    const ax1=x1+(x2-x1)*0.3, ax2=x1+(x2-x1)*0.7;
+    ctx.fillStyle=col;
+    // Left arrow top half
+    ctx.beginPath(); ctx.moveTo(ax1,my); ctx.lineTo(ax1+ah*1.4,my-ah); ctx.lineTo(ax1+ah*0.7,my); ctx.closePath(); ctx.fill();
+    // Right arrow bottom half
+    ctx.beginPath(); ctx.moveTo(ax2,my); ctx.lineTo(ax2-ah*1.4,my+ah); ctx.lineTo(ax2-ah*0.7,my); ctx.closePath(); ctx.fill();
+
+  } else if(style === 'geo_fault_inferred'){
+    // Falla inferida: línea discontinua larga + ticks espaciados
+    ctx.lineWidth = w * 0.9;
+    ctx.setLineDash([w*8, w*5]);
+    ctx.beginPath(); ctx.moveTo(x1, my); ctx.lineTo(x2, my); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.lineWidth = w * 0.7;
+    const sp=18, tl=w*3;
+    for(let dx=x1+sp; dx<x2; dx+=sp){
+      ctx.beginPath(); ctx.moveTo(dx, my); ctx.lineTo(dx, my+tl); ctx.stroke();
+    }
+
+  } else if(style === 'geo_anticline'){
+    // Anticlinal: línea central + flechas apuntando hacia afuera (divergentes)
+    ctx.lineWidth = w;
+    ctx.beginPath(); ctx.moveTo(x1, my); ctx.lineTo(x2, my); ctx.stroke();
+    ctx.fillStyle = col;
+    const ah=w*2.5, mid=x1+len/2;
+    // flecha izquierda (apunta a la izq)
+    ctx.beginPath(); ctx.moveTo(x1+4,my); ctx.lineTo(x1+4+ah*1.8,my-ah); ctx.lineTo(x1+4+ah*1.8,my+ah); ctx.closePath(); ctx.fill();
+    // flecha derecha (apunta a la der)
+    ctx.beginPath(); ctx.moveTo(x2-4,my); ctx.lineTo(x2-4-ah*1.8,my-ah); ctx.lineTo(x2-4-ah*1.8,my+ah); ctx.closePath(); ctx.fill();
+
+  } else if(style === 'geo_syncline'){
+    // Sinclinal: línea central + flechas convergentes
+    ctx.lineWidth = w;
+    ctx.beginPath(); ctx.moveTo(x1, my); ctx.lineTo(x2, my); ctx.stroke();
+    ctx.fillStyle = col;
+    const ah=w*2.5;
+    // flecha izquierda apunta a la der
+    ctx.beginPath(); ctx.moveTo(x1+4+ah*1.8,my); ctx.lineTo(x1+4,my-ah); ctx.lineTo(x1+4,my+ah); ctx.closePath(); ctx.fill();
+    // flecha derecha apunta a la izq
+    ctx.beginPath(); ctx.moveTo(x2-4-ah*1.8,my); ctx.lineTo(x2-4,my-ah); ctx.lineTo(x2-4,my+ah); ctx.closePath(); ctx.fill();
+
+  } else if(style === 'geo_anticline_over'){
+    // Anticlinal volcado: igual que anticlinal pero flecha izq hueca
+    ctx.lineWidth = w;
+    ctx.beginPath(); ctx.moveTo(x1, my); ctx.lineTo(x2, my); ctx.stroke();
+    ctx.fillStyle = col;
+    const ah=w*2.5;
+    // flecha derecha rellena
+    ctx.beginPath(); ctx.moveTo(x2-4,my); ctx.lineTo(x2-4-ah*1.8,my-ah); ctx.lineTo(x2-4-ah*1.8,my+ah); ctx.closePath(); ctx.fill();
+    // flecha izquierda hueca
+    ctx.beginPath(); ctx.moveTo(x1+4,my); ctx.lineTo(x1+4+ah*1.8,my-ah); ctx.lineTo(x1+4+ah*1.8,my+ah); ctx.closePath();
+    ctx.fillStyle='rgba(255,255,255,0.01)'; ctx.fill(); ctx.strokeStyle=col; ctx.lineWidth=w*0.8; ctx.stroke();
+
+  } else if(style === 'geo_syncline_over'){
+    // Sinclinal volcado
+    ctx.lineWidth = w;
+    ctx.beginPath(); ctx.moveTo(x1, my); ctx.lineTo(x2, my); ctx.stroke();
+    ctx.fillStyle = col;
+    const ah=w*2.5;
+    ctx.beginPath(); ctx.moveTo(x1+4+ah*1.8,my); ctx.lineTo(x1+4,my-ah); ctx.lineTo(x1+4,my+ah); ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(x2-4-ah*1.8,my); ctx.lineTo(x2-4,my-ah); ctx.lineTo(x2-4,my+ah); ctx.closePath();
+    ctx.fillStyle='rgba(255,255,255,0.01)'; ctx.fill(); ctx.strokeStyle=col; ctx.lineWidth=w*0.8; ctx.stroke();
+
+  } else if(style === 'geo_unconformity'){
+    // Discordancia: onda irregular entre dos líneas rectas
+    ctx.lineWidth = w;
+    // Línea recta izquierda
+    ctx.beginPath(); ctx.moveTo(x1, my); ctx.lineTo(x1+len*0.22, my); ctx.stroke();
+    // Sección ondulada en el centro
+    ctx.beginPath();
+    ctx.moveTo(x1+len*0.22, my);
+    ctx.bezierCurveTo(x1+len*0.33, my-w*3.5, x1+len*0.42, my+w*3.5, x1+len*0.5, my);
+    ctx.bezierCurveTo(x1+len*0.58, my-w*3.5, x1+len*0.67, my+w*3.5, x1+len*0.78, my);
+    ctx.stroke();
+    // Línea recta derecha
+    ctx.beginPath(); ctx.moveTo(x1+len*0.78, my); ctx.lineTo(x2, my); ctx.stroke();
+
+  } else if(style === 'geo_contact'){
+    // Contacto geológico: línea continua gruesa con doble trazo
+    ctx.lineWidth = w * 1.4;
+    ctx.beginPath(); ctx.moveTo(x1, my); ctx.lineTo(x2, my); ctx.stroke();
+    ctx.lineWidth = w * 0.4; ctx.strokeStyle = 'rgba(255,255,255,0.6)';
+    ctx.beginPath(); ctx.moveTo(x1, my); ctx.lineTo(x2, my); ctx.stroke();
+
+  } else if(style === 'geo_contact_inf'){
+    // Contacto inferido: línea larga-espacio
+    ctx.lineWidth = w * 1.1;
+    ctx.setLineDash([w*9, w*4]);
+    ctx.beginPath(); ctx.moveTo(x1, my); ctx.lineTo(x2, my); ctx.stroke();
+    ctx.setLineDash([]);
+
+  } else if(style === 'geo_lineament'){
+    // Lineamiento: puntos pequeños muy espaciados
+    ctx.lineWidth = w * 0.7;
+    ctx.setLineDash([w*0.5, w*4]);
+    ctx.beginPath(); ctx.moveTo(x1, my); ctx.lineTo(x2, my); ctx.stroke();
+    ctx.setLineDash([]);
+
+  } else if(style === 'geo_fold_axis'){
+    // Eje de pliegue: línea con ticks alternados arriba/abajo
+    ctx.lineWidth = w * 0.9;
+    ctx.beginPath(); ctx.moveTo(x1, my); ctx.lineTo(x2, my); ctx.stroke();
+    ctx.lineWidth = w * 0.7;
+    const sp=9, tl=w*2.5; let up=true;
+    for(let dx=x1+sp; dx<x2; dx+=sp){
+      ctx.beginPath(); ctx.moveTo(dx, my); ctx.lineTo(dx, up ? my-tl : my+tl); ctx.stroke();
+      up=!up;
+    }
+
+  } else {
+    // Standard dash styles
+    applyLineDash(ctx, style, w);
+    ctx.beginPath(); ctx.moveTo(x1, my); ctx.lineTo(x2, my); ctx.stroke();
+    if(w2 > 0){
+      ctx.strokeStyle = col2; ctx.lineWidth = w2; ctx.setLineDash([]);
+      ctx.beginPath(); ctx.moveTo(x1, my); ctx.lineTo(x2, my); ctx.stroke();
+    }
+  }
+  ctx.restore();
+}
+
+function poly(ctx, cx, cy, n, r, rot){
+  ctx.beginPath();
+  for(let i=0;i<n;i++){
+    const a=(i/n)*Math.PI*2-(Math.PI/2)+(rot||0);
+    i===0?ctx.moveTo(cx+r*Math.cos(a),cy+r*Math.sin(a)):ctx.lineTo(cx+r*Math.cos(a),cy+r*Math.sin(a));
+  }
+  ctx.closePath();
+}
+function star5(ctx, cx, cy, r1, r2){
+  ctx.beginPath();
+  for(let i=0;i<10;i++){
+    const a=i*Math.PI/5-Math.PI/2, r=i%2===0?r1:r2;
+    i===0?ctx.moveTo(cx+r*Math.cos(a),cy+r*Math.sin(a)):ctx.lineTo(cx+r*Math.cos(a),cy+r*Math.sin(a));
+  }
+  ctx.closePath();
+}
+
+function drawPointSym(ctx, cx, cy, item){
+  ctx.save();
+  const sz = item.size || 9;
+  const r  = sz / 2;
+  const fill   = item.fill   || '#1a3a6c';
+  const stroke = item.stroke || '#ffffff';
+  const shape  = item.shape  || 'circle';
+  ctx.globalAlpha = item.fillOpacity ?? 1;
+  ctx.fillStyle = fill; ctx.strokeStyle = stroke; ctx.lineWidth = Math.max(0.8, r*0.18);
+
+  // ── Básicas ──────────────────────────────────────────
+  if(shape === 'circle'){
+    ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI*2); ctx.fill(); ctx.stroke();
+
+  } else if(shape === 'circle_open'){
+    ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI*2);
+    ctx.fillStyle = stroke; ctx.fill();
+    ctx.strokeStyle = fill; ctx.stroke();
+
+  } else if(shape === 'square'){
+    const h = sz*.85; ctx.beginPath(); ctx.rect(cx-h/2, cy-h/2, h, h); ctx.fill(); ctx.stroke();
+
+  } else if(shape === 'square_open'){
+    const h = sz*.85; ctx.beginPath(); ctx.rect(cx-h/2, cy-h/2, h, h);
+    ctx.fillStyle = stroke; ctx.fill(); ctx.strokeStyle = fill; ctx.stroke();
+
+  } else if(shape === 'triangle'){
+    poly(ctx, cx, cy, 3, r, 0); ctx.fill(); ctx.stroke();
+
+  } else if(shape === 'triangle_down'){
+    poly(ctx, cx, cy, 3, r, Math.PI); ctx.fill(); ctx.stroke();
+
+  } else if(shape === 'diamond'){
+    poly(ctx, cx, cy, 4, r, Math.PI/4); ctx.fill(); ctx.stroke();
+
+  } else if(shape === 'diamond_open'){
+    poly(ctx, cx, cy, 4, r, Math.PI/4);
+    ctx.fillStyle = stroke; ctx.fill(); ctx.strokeStyle = fill; ctx.stroke();
+
+  } else if(shape === 'pentagon'){
+    poly(ctx, cx, cy, 5, r, 0); ctx.fill(); ctx.stroke();
+
+  } else if(shape === 'hexagon'){
+    poly(ctx, cx, cy, 6, r, 0); ctx.fill(); ctx.stroke();
+
+  // ── Compuestas ────────────────────────────────────────
+  } else if(shape === 'star'){
+    star5(ctx, cx, cy, r, r*0.42); ctx.fill(); ctx.stroke();
+
+  } else if(shape === 'star4'){
+    // 4-pointed star
+    ctx.beginPath();
+    for(let i=0;i<8;i++){
+      const a=i*Math.PI/4-Math.PI/4, ri=i%2===0?r:r*0.35;
+      i===0?ctx.moveTo(cx+ri*Math.cos(a),cy+ri*Math.sin(a)):ctx.lineTo(cx+ri*Math.cos(a),cy+ri*Math.sin(a));
+    }
+    ctx.closePath(); ctx.fill(); ctx.stroke();
+
+  } else if(shape === 'cross'){
+    const arm=r*.9, thick=Math.max(1, r*0.38);
+    ctx.fillStyle = fill;
+    ctx.fillRect(cx-arm, cy-thick, arm*2, thick*2);
+    ctx.fillRect(cx-thick, cy-arm, thick*2, arm*2);
+    ctx.strokeStyle = stroke; ctx.lineWidth = 0.5;
+    ctx.strokeRect(cx-arm, cy-thick, arm*2, thick*2);
+    ctx.strokeRect(cx-thick, cy-arm, thick*2, arm*2);
+
+  } else if(shape === 'x_mark'){
+    const arm=r*.85, lw=Math.max(1.2, r*0.35);
+    ctx.strokeStyle = fill; ctx.lineWidth = lw;
+    ctx.beginPath(); ctx.moveTo(cx-arm,cy-arm); ctx.lineTo(cx+arm,cy+arm); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(cx+arm,cy-arm); ctx.lineTo(cx-arm,cy+arm); ctx.stroke();
+
+  } else if(shape === 'dot_ring'){
+    ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI*2);
+    ctx.strokeStyle = fill; ctx.lineWidth = Math.max(1, r*0.22); ctx.stroke();
+    ctx.beginPath(); ctx.arc(cx, cy, r*0.32, 0, Math.PI*2); ctx.fillStyle = fill; ctx.fill();
+
+  } else if(shape === 'target'){
+    [r, r*0.6, r*0.25].forEach((ri, i) => {
+      ctx.beginPath(); ctx.arc(cx, cy, ri, 0, Math.PI*2);
+      if(i===2){ ctx.fillStyle=fill; ctx.fill(); }
+      else { ctx.strokeStyle=fill; ctx.lineWidth=Math.max(0.7,r*0.15); ctx.stroke(); }
+    });
+
+  } else if(shape === 'half_circle'){
+    ctx.beginPath(); ctx.arc(cx, cy, r, Math.PI, 0); ctx.closePath(); ctx.fill(); ctx.stroke();
+
+  } else if(shape === 'arrow_up'){
+    poly(ctx, cx, cy-r*0.2, 3, r*0.95, 0); ctx.fill(); ctx.stroke();
+
+  // ── Cartografía ───────────────────────────────────────
+  } else if(shape === 'mine'){
+    ctx.globalAlpha = 1;
+    ctx.font = `${sz+3}px serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillStyle = fill; ctx.fillText('⛏', cx, cy+1);
+
+  } else if(shape === 'well'){
+    // Circle with X inside (well/borehole symbol)
+    ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI*2); ctx.fill(); ctx.stroke();
+    ctx.strokeStyle = stroke; ctx.lineWidth = Math.max(1, r*0.3);
+    ctx.beginPath(); ctx.moveTo(cx-r*.6, cy-r*.6); ctx.lineTo(cx+r*.6, cy+r*.6); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(cx+r*.6, cy-r*.6); ctx.lineTo(cx-r*.6, cy+r*.6); ctx.stroke();
+
+  } else if(shape === 'spring'){
+    // Blue circle + wavy lines (hot spring)
+    ctx.beginPath(); ctx.arc(cx, cy, r*0.55, 0, Math.PI*2); ctx.fill(); ctx.stroke();
+    ctx.strokeStyle = fill; ctx.lineWidth = Math.max(0.8, r*0.2);
+    for(let i=-1;i<=1;i++){
+      const ox = i * r * 0.55;
+      ctx.beginPath(); ctx.moveTo(cx+ox-r*0.25, cy+r*0.7);
+      ctx.quadraticCurveTo(cx+ox, cy+r*0.2, cx+ox+r*0.25, cy+r*0.7);
+      ctx.stroke();
+    }
+
+  } else if(shape === 'city'){
+    // Filled square (small settlement)
+    const h2 = sz*.78; ctx.beginPath(); ctx.rect(cx-h2/2, cy-h2/2, h2, h2); ctx.fill(); ctx.stroke();
+
+  } else if(shape === 'capital'){
+    // Star in circle (capital / seat)
+    ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI*2); ctx.fill(); ctx.stroke();
+    star5(ctx, cx, cy, r*0.65, r*0.28);
+    ctx.fillStyle = stroke; ctx.fill();
+
+  } else if(shape === 'dam'){
+    // Trapezoid (dam symbol)
+    const tw=r*1.6, bw=r, h2=r*1.2;
+    ctx.beginPath();
+    ctx.moveTo(cx-tw/2, cy-h2/2);
+    ctx.lineTo(cx+tw/2, cy-h2/2);
+    ctx.lineTo(cx+bw/2, cy+h2/2);
+    ctx.lineTo(cx-bw/2, cy+h2/2);
+    ctx.closePath(); ctx.fill(); ctx.stroke();
+
+  } else if(shape === 'airport'){
+    ctx.globalAlpha = 1;
+    ctx.font = `${sz+2}px serif`; ctx.textAlign='center'; ctx.textBaseline='middle';
+    ctx.fillStyle = fill; ctx.fillText('✈', cx, cy+1);
+
+  } else if(shape === 'church'){
+    // Cross on square base
+    const bh=r*.8, bw=r*1.1, ch=r*1.0, cw=r*0.28, arm2=r*.55;
+    ctx.beginPath(); ctx.rect(cx-bw/2, cy, bw, bh); ctx.fill(); ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(cx-cw/2, cy); ctx.lineTo(cx-cw/2, cy-ch);
+    ctx.lineTo(cx+cw/2, cy-ch); ctx.lineTo(cx+cw/2, cy); ctx.closePath();
+    ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(cx-arm2, cy-ch*0.6); ctx.lineTo(cx+arm2, cy-ch*0.6); ctx.stroke();
+
+  // ══ GEOLOGÍA ESTRUCTURAL ════════════════════════════
+  } else if(shape === 'geo_strike_dip'){
+    // Rumbo y buzamiento: línea horizontal (rumbo) + línea corta perpendicular con tick (buzamiento)
+    ctx.strokeStyle=fill; ctx.lineWidth=Math.max(1,r*0.28);
+    const rl=r*1.1, bl=r*0.65;
+    ctx.beginPath(); ctx.moveTo(cx-rl,cy); ctx.lineTo(cx+rl,cy); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(cx,cy); ctx.lineTo(cx,cy-bl); ctx.stroke();
+    // small tick for dip angle
+    ctx.beginPath(); ctx.moveTo(cx-r*0.3,cy-bl*0.5); ctx.lineTo(cx+r*0.3,cy-bl*0.5); ctx.stroke();
+
+  } else if(shape === 'geo_strike_vert'){
+    // Capa vertical: T con doble trazo
+    ctx.strokeStyle=fill; ctx.lineWidth=Math.max(1,r*0.28);
+    ctx.beginPath(); ctx.moveTo(cx-r,cy); ctx.lineTo(cx+r,cy); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(cx,cy-r*0.8); ctx.lineTo(cx,cy+r*0.8); ctx.stroke();
+
+  } else if(shape === 'geo_anticline_pt'){
+    // Eje anticlinal: línea con flechas salientes
+    ctx.strokeStyle=fill; ctx.fillStyle=fill; ctx.lineWidth=Math.max(0.8,r*0.22);
+    ctx.beginPath(); ctx.moveTo(cx-r*1.0,cy); ctx.lineTo(cx+r*1.0,cy); ctx.stroke();
+    const ah=r*0.42;
+    ctx.beginPath(); ctx.moveTo(cx-r,cy); ctx.lineTo(cx-r+ah,cy-ah); ctx.lineTo(cx-r+ah,cy+ah); ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(cx+r,cy); ctx.lineTo(cx+r-ah,cy-ah); ctx.lineTo(cx+r-ah,cy+ah); ctx.closePath(); ctx.fill();
+
+  } else if(shape === 'geo_syncline_pt'){
+    ctx.strokeStyle=fill; ctx.fillStyle=fill; ctx.lineWidth=Math.max(0.8,r*0.22);
+    ctx.beginPath(); ctx.moveTo(cx-r,cy); ctx.lineTo(cx+r,cy); ctx.stroke();
+    const ah=r*0.42;
+    ctx.beginPath(); ctx.moveTo(cx-r+ah*1.8,cy); ctx.lineTo(cx-r,cy-ah); ctx.lineTo(cx-r,cy+ah); ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(cx+r-ah*1.8,cy); ctx.lineTo(cx+r,cy-ah); ctx.lineTo(cx+r,cy+ah); ctx.closePath(); ctx.fill();
+
+  } else if(shape === 'geo_fold_plunge'){
+    // Pliegue con inmersión: flecha diagonal + tick
+    ctx.strokeStyle=fill; ctx.fillStyle=fill; ctx.lineWidth=Math.max(0.8,r*0.25);
+    ctx.beginPath(); ctx.moveTo(cx-r*0.7,cy+r*0.7); ctx.lineTo(cx+r*0.7,cy-r*0.7); ctx.stroke();
+    const ah=r*0.45;
+    ctx.beginPath(); ctx.moveTo(cx+r*0.7,cy-r*0.7); ctx.lineTo(cx+r*0.7-ah,cy-r*0.7-ah*0.3); ctx.lineTo(cx+r*0.7-ah*0.3,cy-r*0.7+ah); ctx.closePath(); ctx.fill();
+
+  } else if(shape === 'geo_fault_pt'){
+    // Punto de falla: círculo + X interior
+    ctx.beginPath(); ctx.arc(cx,cy,r,0,Math.PI*2); ctx.fill(); ctx.stroke();
+    ctx.strokeStyle=stroke; ctx.lineWidth=Math.max(0.8,r*0.28);
+    const x2a=r*0.6;
+    ctx.beginPath(); ctx.moveTo(cx-x2a,cy-x2a); ctx.lineTo(cx+x2a,cy+x2a); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(cx+x2a,cy-x2a); ctx.lineTo(cx-x2a,cy+x2a); ctx.stroke();
+
+  } else if(shape === 'geo_sample'){
+    // Muestra geológica: cuadrado hueco con punto central
+    const hs=r*0.85;
+    ctx.strokeStyle=fill; ctx.lineWidth=Math.max(0.8,r*0.2);
+    ctx.strokeRect(cx-hs,cy-hs,hs*2,hs*2);
+    ctx.fillStyle=fill; ctx.beginPath(); ctx.arc(cx,cy,r*0.22,0,Math.PI*2); ctx.fill();
+
+  } else if(shape === 'geo_fossil'){
+    // Fósil: espiral (ammonite simplificado)
+    ctx.strokeStyle=fill; ctx.lineWidth=Math.max(0.7,r*0.2);
+    ctx.beginPath();
+    for(let t=0; t<=Math.PI*3.5; t+=0.12){
+      const ri=r*0.15+t/(Math.PI*4)*r*0.75;
+      const px=cx+ri*Math.cos(t), py=cy+ri*Math.sin(t);
+      t===0?ctx.moveTo(px,py):ctx.lineTo(px,py);
+    }
+    ctx.stroke();
+    // línea de sutura simple
+    ctx.lineWidth=Math.max(0.5,r*0.14); ctx.setLineDash([r*0.3,r*0.2]);
+    ctx.beginPath(); ctx.moveTo(cx,cy); ctx.lineTo(cx+r*0.7,cy); ctx.stroke();
+    ctx.setLineDash([]);
+
+  // ── Recursos / Exploración ─────────────────────────────
+  } else if(shape === 'geo_drill'){
+    // Sondaje: círculo con símbolo de perforación (círculo + flecha abajo)
+    ctx.beginPath(); ctx.arc(cx,cy,r,0,Math.PI*2); ctx.fill(); ctx.stroke();
+    ctx.strokeStyle=stroke; ctx.lineWidth=Math.max(0.8,r*0.28);
+    ctx.beginPath(); ctx.moveTo(cx,cy-r*0.55); ctx.lineTo(cx,cy+r*0.45); ctx.stroke();
+    // cabeza de flecha abajo
+    const ah2=r*0.28;
+    ctx.beginPath(); ctx.moveTo(cx,cy+r*0.45); ctx.lineTo(cx-ah2,cy+r*0.1); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(cx,cy+r*0.45); ctx.lineTo(cx+ah2,cy+r*0.1); ctx.stroke();
+
+  } else if(shape === 'geo_drill_gas'){
+    // Pozo de gas: círculo con llama
+    ctx.beginPath(); ctx.arc(cx,cy+r*0.2,r*0.7,0,Math.PI*2); ctx.fill(); ctx.stroke();
+    ctx.strokeStyle=fill; ctx.fillStyle=fill; ctx.lineWidth=Math.max(0.6,r*0.18);
+    ctx.beginPath(); ctx.moveTo(cx,cy-r*0.2); ctx.bezierCurveTo(cx+r*0.5,cy-r*0.8,cx-r*0.5,cy-r*1.1,cx,cy-r*1.5); ctx.stroke();
+
+  } else if(shape === 'geo_oil_well'){
+    // Pozo de petróleo: hexágono + punto central negro
+    poly(ctx,cx,cy,6,r,0); ctx.fill(); ctx.stroke();
+    ctx.fillStyle='#111'; ctx.beginPath(); ctx.arc(cx,cy,r*0.28,0,Math.PI*2); ctx.fill();
+
+  } else if(shape === 'geo_mineral_pt'){
+    // Yacimiento mineral: rombo doble
+    const ri1=r, ri2=r*0.5;
+    ctx.fillStyle=fill;
+    [ri1,ri2].forEach((ri,i)=>{
+      poly(ctx,cx,cy,4,ri,Math.PI/4);
+      if(i===0){ctx.fill();ctx.strokeStyle=stroke;ctx.stroke();}
+      else{ctx.strokeStyle=fill;ctx.stroke();}
+    });
+
+  } else if(shape === 'geo_quarry'){
+    // Cantera: triángulo invertido hueco
+    poly(ctx,cx,cy,3,r,Math.PI);
+    ctx.fillStyle=stroke; ctx.fill(); ctx.strokeStyle=fill; ctx.lineWidth=Math.max(1,r*0.25); ctx.stroke();
+
+  } else if(shape === 'geo_hot_spring'){
+    // Aguas termales: círculo + ondas ascendentes
+    ctx.beginPath(); ctx.arc(cx,cy+r*0.35,r*0.55,0,Math.PI*2); ctx.fill(); ctx.stroke();
+    ctx.strokeStyle=fill; ctx.lineWidth=Math.max(0.7,r*0.2);
+    for(let i=-1;i<=1;i++){
+      const ox=i*r*0.45;
+      ctx.beginPath();
+      ctx.moveTo(cx+ox,cy-r*0.1);
+      ctx.quadraticCurveTo(cx+ox-r*0.2,cy-r*0.55,cx+ox,cy-r);
+      ctx.quadraticCurveTo(cx+ox+r*0.2,cy-r*1.4,cx+ox,cy-r*1.75);
+      ctx.stroke();
+    }
+
+  } else if(shape === 'geo_volcano'){
+    // Volcán: triángulo con punto caliente en cima
+    poly(ctx,cx,cy+r*0.3,3,r*1.0,0); ctx.fill(); ctx.stroke();
+    ctx.fillStyle='#e53'; ctx.beginPath(); ctx.arc(cx,cy-r*0.38,r*0.32,0,Math.PI*2); ctx.fill();
+
+  } else if(shape === 'geo_epicenter'){
+    // Epicentro sísmico: círculo concéntrico triple
+    [r, r*0.63, r*0.28].forEach((ri,i)=>{
+      ctx.beginPath(); ctx.arc(cx,cy,ri,0,Math.PI*2);
+      if(i===2){ctx.fillStyle=fill;ctx.fill();}
+      else{ctx.strokeStyle=fill;ctx.lineWidth=Math.max(0.5,r*0.15);ctx.stroke();}
+    });
+  }
+
+  ctx.globalAlpha = 1;
+  ctx.restore();
+}
+
+/* ══════════════════════════════════════════════════════
+   PREVIEW RENDERER
+══════════════════════════════════════════════════════ */
+function wrapText(ctx, text, maxW){
+  if(!text) return [''];
+  const words = String(text).split(' ');
+  const lines = []; let line = '';
+  for(const w of words){
+    const t = line ? line + ' ' + w : w;
+    if(ctx.measureText(t).width > maxW && line){ lines.push(line); line = w; } else line = t;
+  }
+  if(line) lines.push(line);
+  return lines.length ? lines : [''];
+}
+
+function buildCanvas(scale){
+  const S = scale;
+  const W = getWidth();
+  const TITLE = getTitle();
+  const TITLE_SZ = getTitleSize();
+  const PAD = 14, SYM_W = 40, SYM_H = 18;
+  const LBL_SZ = 11, DESC_SZ = 9.5, ROW_GAP = 6;
+
+  const tmp = document.createElement('canvas'); tmp.width = W * 2; tmp.height = 50;
+  const tx = tmp.getContext('2d');
+  const rowHs = items.map(item => {
+    tx.font = `bold ${LBL_SZ}px ${FC}`;
+    const lblH = LBL_SZ + 4;
+    let descH = 0;
+    if(item.desc){
+      tx.font = `${DESC_SZ}px ${FC}`;
+      const dLines = wrapText(tx, item.desc, W - PAD*2 - SYM_W - 10);
+      descH = dLines.length * (DESC_SZ + 2) + 2;
+    }
+    return Math.max(SYM_H + 4, lblH + descH) + ROW_GAP;
+  });
+
+  const TITLE_H = TITLE_SZ + PAD * 1.5;
+  const DIVIDER = 2;
+  const bodyH = rowHs.reduce((a,b) => a+b, 0) + PAD;
+  const TOTAL_H = TITLE_H + DIVIDER + bodyH + PAD;
+
+  const canvas = document.createElement('canvas');
+  canvas.width = W * S; canvas.height = TOTAL_H * S;
+  const ctx = canvas.getContext('2d'); ctx.scale(S, S);
+
+  const bg = document.getElementById('exp-bg').value;
+  if(bg === 'white'){
+    ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, TOTAL_H);
+    ctx.strokeStyle = '#1a3a6c'; ctx.lineWidth = 2; ctx.strokeRect(1, 1, W-2, TOTAL_H-2);
+  } else {
+    ctx.clearRect(0, 0, W, TOTAL_H);
+    ctx.strokeStyle = 'rgba(26,58,108,0.4)'; ctx.lineWidth = 1.5;
+    ctx.strokeRect(0.75, 0.75, W-1.5, TOTAL_H-1.5);
+  }
+
+  ctx.fillStyle = '#1a3a6c'; ctx.fillRect(0, 0, W, TITLE_H);
+  ctx.fillStyle = '#fff'; ctx.font = `bold ${TITLE_SZ}px ${FC}`;
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText(TITLE.toUpperCase(), W/2, TITLE_H/2);
+  ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+  ctx.fillStyle = '#c8d8f0'; ctx.fillRect(0, TITLE_H, W, DIVIDER);
+
+  let ry = TITLE_H + DIVIDER + PAD/2;
+  items.forEach((item, i) => {
+    const rowH = rowHs[i];
+    const symY = ry + (rowH - ROW_GAP - SYM_H) / 2;
+    const textX = PAD + SYM_W + 10;
+    const textW = W - textX - PAD;
+    if(item.type === 'grupo'){
+      // Render group header spanning full width
+      ctx.fillStyle = 'rgba(26,58,108,0.08)'; ctx.fillRect(PAD/2, ry+1, W-PAD, rowH-ROW_GAP);
+      ctx.strokeStyle = 'rgba(26,58,108,0.2)'; ctx.lineWidth = 0.8;
+      ctx.beginPath(); ctx.moveTo(PAD/2, ry+1); ctx.lineTo(W-PAD/2, ry+1); ctx.stroke();
+      ctx.font = `bold ${LBL_SZ-1}px ${FC}`; ctx.fillStyle = '#1a3a6c';
+      ctx.textBaseline = 'middle'; ctx.textAlign = 'center';
+      ctx.fillText(item.label.toUpperCase(), W/2, ry + (rowH-ROW_GAP)/2 + 1);
+      ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+    } else {
+    if(i % 2 === 0){ ctx.fillStyle = 'rgba(232,240,251,0.4)'; ctx.fillRect(PAD/2, ry-2, W-PAD, rowH-ROW_GAP+4); }
+    if(item.type === 'poligono')    drawPolygonSym(ctx, PAD, symY, SYM_W, SYM_H, item);
+    else if(item.type === 'linea')  drawLineSym(ctx, PAD, symY+SYM_H/2, PAD+SYM_W, symY+SYM_H/2, item);
+    else if(item.type === 'punto')  drawPointSym(ctx, PAD+SYM_W/2, symY+SYM_H/2, item);
+    ctx.font = `bold ${LBL_SZ}px ${FC}`; ctx.fillStyle = '#111'; ctx.textBaseline = 'top';
+    ctx.fillText(item.label, textX, ry+2);
+    if(item.desc){
+      ctx.font = `${DESC_SZ}px ${FC}`; ctx.fillStyle = '#555';
+      wrapText(ctx, item.desc, textW).forEach((l, li) => ctx.fillText(l, textX, ry+2+LBL_SZ+3+li*(DESC_SZ+2)));
+    }
+    } // end else (non-grupo)
+    ry += rowH;
+  });
+  if(items.length){ ctx.strokeStyle='rgba(26,58,108,0.15)'; ctx.lineWidth=1; ctx.beginPath(); ctx.moveTo(PAD/2,ry); ctx.lineTo(W-PAD/2,ry); ctx.stroke(); }
+  ctx.textBaseline = 'alphabetic';
+  return canvas;
+}
+
+function renderPreview(){
+  const canvas = buildCanvas(2);
+  const out = document.getElementById('preview-canvas');
+  out.width = canvas.width; out.height = canvas.height;
+  out.style.width  = (canvas.width  / 2) + 'px';
+  out.style.height = (canvas.height / 2) + 'px';
+  out.getContext('2d').drawImage(canvas, 0, 0);
+}
+
+/* ══════════════════════════════════════════════════════
+   EXPORT PNG / PDF
+══════════════════════════════════════════════════════ */
+async function exportPNG(){
+  if(!items.length){ toast('⚠️ Agregá elementos primero'); return; }
+  const S = +document.getElementById('exp-scale').value || 3;
+  const canvas = buildCanvas(S);
+  const date = new Date().toISOString().slice(0,10);
+  const title = (getTitle()||'leyenda').replace(/\s+/g,'_');
+  canvas.toBlob(blob => {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a'); a.href = url;
+    a.download = `${title}_${date}.png`;
+    document.body.appendChild(a); a.click(); document.body.removeChild(a); URL.revokeObjectURL(url);
+    toast('✅ PNG descargado', 'ok');
+  }, 'image/png', 1.0);
+}
+
+async function exportPDF(){
+  if(!items.length){ toast('⚠️ Agregá elementos primero'); return; }
+  const S = +document.getElementById('exp-scale').value || 3;
+  const canvas = buildCanvas(S);
+  const date = new Date().toISOString().slice(0,10);
+  const title = (getTitle()||'leyenda').replace(/\s+/g,'_');
+  try{
+    const jB = await new Promise(res => canvas.toBlob(res, 'image/jpeg', .95));
+    const jAB = await jB.arrayBuffer(); const jBy = new Uint8Array(jAB);
+    const PW=595, PH=842, mg=30;
+    const sc = Math.min((PW-mg*2)/canvas.width, (PH-mg*2)/canvas.height);
+    const fw = Math.round(canvas.width*sc), fh = Math.round(canvas.height*sc);
+    const x0 = Math.round((PW-fw)/2), y0 = Math.round((PH-fh)/2);
+    const enc = new TextEncoder(); const parts = []; let bp = 0; const off = {};
+    const str = s => { const b = enc.encode(s); parts.push(b); bp += b.length; };
+    const bin = b => { parts.push(b); bp += b.length; };
+    const x20 = n => String(n).padStart(10,'0') + ' 00000 n \n';
+    str('%PDF-1.4\n');
+    off[1]=bp; str(`1 0 obj\n<< /Type /XObject /Subtype /Image /Width ${canvas.width} /Height ${canvas.height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jBy.length} >>\nstream\n`); bin(jBy); str('\nendstream\nendobj\n');
+    const cs = enc.encode(`q ${fw} 0 0 ${fh} ${x0} ${y0} cm /Im1 Do Q\n`);
+    off[2]=bp; str(`2 0 obj\n<< /Length ${cs.length} >>\nstream\n`); bin(cs); str('\nendstream\nendobj\n');
+    off[3]=bp; str(`3 0 obj\n<< /Type /Page /Parent 4 0 R /MediaBox [0 0 ${PW} ${PH}] /Contents 2 0 R /Resources << /XObject << /Im1 1 0 R >> >> >>\nendobj\n`);
+    off[4]=bp; str('4 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n');
+    off[5]=bp; str('5 0 obj\n<< /Type /Catalog /Pages 4 0 R >>\nendobj\n');
+    const xp=bp; str('xref\n0 6\n'); str('0000000000 65535 f \n');
+    [1,2,3,4,5].forEach(i => str(x20(off[i])));
+    str(`trailer\n<< /Size 6 /Root 5 0 R >>\nstartxref\n${xp}\n%%EOF\n`);
+    let tot=0; parts.forEach(p => tot += p.length);
+    const out = new Uint8Array(tot); let o=0; parts.forEach(p => { out.set(p,o); o += p.length; });
+    const blob = new Blob([out], {type:'application/pdf'});
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a'); a.href = url;
+    a.download = `${title}_${date}.pdf`;
+    document.body.appendChild(a); a.click(); document.body.removeChild(a); URL.revokeObjectURL(url);
+    toast('✅ PDF descargado', 'ok');
+  } catch(e){ toast('❌ Error al generar PDF'); }
+}
+
+/* ══════════════════════════════════════════════════════
+   IMPORT / EXPORT JSON
+══════════════════════════════════════════════════════ */
+function exportJSON(){
+  const date = new Date().toISOString().slice(0,10);
+  const data = { type:'geolegend', title:getTitle(), titleSize:getTitleSize(), width:getWidth(), items, exportedAt:new Date().toISOString() };
+  const blob = new Blob([JSON.stringify(data, null, 2)], {type:'application/json'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a'); a.href = url;
+  a.download = `GeoLegend_${(getTitle()||'leyenda').replace(/\s+/g,'_')}_${date}.json`;
+  document.body.appendChild(a); a.click(); document.body.removeChild(a); URL.revokeObjectURL(url);
+  toast('💾 Leyenda guardada como JSON', 'ok');
+}
+
+function importJSON(){ document.getElementById('import-file').click(); }
+
+document.getElementById('import-file').addEventListener('change', e => {
+  const file = e.target.files[0]; if(!file) return;
+  const reader = new FileReader();
+  reader.onload = ev => {
+    try{
+      const d = JSON.parse(ev.target.result);
+      if(d.type !== 'geolegend'){ toast('❌ Formato no reconocido'); return; }
+      if(d.title)    document.getElementById('leg-title').value = d.title;
+      if(d.titleSize)document.getElementById('leg-title-size').value = d.titleSize;
+      if(d.width)    document.getElementById('leg-width').value = d.width;
+      if(d.items)    items = d.items;
+      renderItemList(); renderPreview();
+      toast(`✅ Leyenda importada — ${items.length} elementos`, 'ok');
+    } catch(ex){ toast('❌ Error al leer el archivo'); }
+  };
+  reader.readAsText(file);
+  e.target.value = '';
+});
+
+/* ══════════════════════════════════════════════════════
+   INIT
+══════════════════════════════════════════════════════ */
+renderItemList();
+renderPreview();
+
+// Inicializar swatches y campos hex al cargar
+['sp-fill','sp-stroke','sl-color','sl-color2','spt-fill','spt-stroke'].forEach(p => {
+  const r = document.getElementById(p+'-r');
+  if(r) syncRGB(p);
+});
+
+['leg-title','leg-width','leg-title-size','exp-bg'].forEach(id => {
+  document.getElementById(id).addEventListener('input',  renderPreview);
+  document.getElementById(id).addEventListener('change', renderPreview);
+});
+</script>
+</body>
+</html>
