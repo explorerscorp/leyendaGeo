@@ -224,6 +224,25 @@ input[type=number]::-webkit-inner-spin-button{opacity:.5}
 
 .rgb-wrap{display:flex;align-items:center;gap:4px;flex-wrap:wrap}
 .rgb-wrap input[type=number]{width:44px;padding:3px 5px;font-size:11px;text-align:center}
+
+/* ── Columnas selector ─────────────────────────── */
+.col-selector{display:flex;gap:6px;margin-top:8px;}
+.col-btn{
+  flex:1;padding:5px 4px;border-radius:6px;cursor:pointer;
+  font-size:11px;font-weight:700;font-family:var(--font);
+  border:1.5px solid var(--bord);background:#fff;color:#555;
+  transition:all .14s;text-align:center;
+}
+.col-btn:hover{border-color:var(--blue);color:var(--blue);background:var(--pale)}
+.col-btn.active{border-color:var(--blue);background:var(--blue);color:#fff;}
+.col-hint{font-size:9px;color:#888;margin-top:4px;}
+
+/* Badge columnas en previa */
+.col-preview-badge{
+  display:inline-block;background:var(--blue);color:#fff;
+  font-size:9px;font-weight:700;padding:2px 8px;border-radius:12px;
+  letter-spacing:1px;text-transform:uppercase;margin-top:2px;
+}
 </style>
 </head>
 <body>
@@ -266,8 +285,25 @@ input[type=number]::-webkit-inner-spin-button{opacity:.5}
         </div>
         <div class="field" style="margin-bottom:0">
           <label>Ancho leyenda (px)</label>
-          <input type="number" id="leg-width" value="320" min="200" max="700" step="10" oninput="renderPreview()"/>
+          <input type="number" id="leg-width" value="320" min="200" max="900" step="10" oninput="renderPreview()"/>
         </div>
+      </div>
+
+      <!-- ══ NUEVO: selector de columnas ══ -->
+      <div class="field" style="margin-top:10px;margin-bottom:0">
+        <label>Columnas de la leyenda</label>
+        <div class="col-selector">
+          <button class="col-btn active" data-cols="1" onclick="setCols(1,this)" title="1 columna — estilo tradicional vertical">
+            ▌ 1 col
+          </button>
+          <button class="col-btn" data-cols="2" onclick="setCols(2,this)" title="2 columnas — más compacto">
+            ▌▌ 2 col
+          </button>
+          <button class="col-btn" data-cols="3" onclick="setCols(3,this)" title="3 columnas — muy compacto">
+            ▌▌▌ 3 col
+          </button>
+        </div>
+        <div class="col-hint" id="col-hint">1 columna — distribución vertical clásica</div>
       </div>
     </div>
 
@@ -645,7 +681,6 @@ input[type=number]::-webkit-inner-spin-button{opacity:.5}
       <p style="font-size:11px;color:#666;margin:0">Seleccioná los elementos que querés agregar a tu leyenda actual.</p>
     </div>
     <div class="catalog-body">
-      <!-- Sidebar categorías -->
       <div class="catalog-sidebar" id="cat-sidebar">
         <div class="cat-tab active" data-cat="geologia"     onclick="switchCat('geologia',this)">🪨 Litología</div>
         <div class="cat-tab"       data-cat="estructural"   onclick="switchCat('estructural',this)">📐 Estructural</div>
@@ -656,10 +691,7 @@ input[type=number]::-webkit-inner-spin-button{opacity:.5}
         <div style="border-top:1px solid var(--bord);margin:8px 0"></div>
         <div class="cat-tab"       data-cat="all"           onclick="switchCat('all',this)">🔎 Todos</div>
       </div>
-      <!-- Items panel -->
-      <div class="catalog-items" id="cat-items-panel">
-        <!-- filled by JS -->
-      </div>
+      <div class="catalog-items" id="cat-items-panel"></div>
     </div>
     <div class="catalog-footer">
       <span class="sel-count" id="cat-sel-count">0 seleccionados</span>
@@ -688,11 +720,12 @@ input[type=number]::-webkit-inner-spin-button{opacity:.5}
 
 <script>
 /* ══════════════════════════════════════════════════════
-   ESTADO EN MEMORIA (sin localStorage)
+   ESTADO EN MEMORIA
 ══════════════════════════════════════════════════════ */
 let items = [];
 let editIdx = null;
 let currentType = 'poligono';
+let numColumns = 1; // ← NUEVO: número de columnas
 
 // ── Toast ──────────────────────────────────────────
 let toastTimer;
@@ -709,16 +742,28 @@ function toast(msg, type){
 ══════════════════════════════════════════════════════ */
 function getTitle(){ return document.getElementById('leg-title').value || 'LEYENDA'; }
 function getTitleSize(){ return +document.getElementById('leg-title-size').value || 16; }
-function getWidth(){ return Math.max(200, Math.min(700, +document.getElementById('leg-width').value || 320)); }
+function getWidth(){ return Math.max(200, Math.min(900, +document.getElementById('leg-width').value || 320)); }
 
-// Convierte r,g,b a hex #rrggbb
+/* ── Selector de columnas ────────────────────────── */
+function setCols(n, btn){
+  numColumns = n;
+  document.querySelectorAll('.col-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  const hints = {
+    1: '1 columna — distribución vertical clásica',
+    2: '2 columnas — reduce la altura a ~la mitad',
+    3: '3 columnas — muy compacto, ideal para muchos elementos'
+  };
+  document.getElementById('col-hint').textContent = hints[n];
+  renderPreview();
+}
+
 function rgbToHex(r,g,b){ return '#'+[r,g,b].map(v=>v.toString(16).padStart(2,'0')).join(''); }
 
-// Sincroniza desde el color picker nativo → hex + RGB + swatch
 function syncPicker(prefix){
   const picker = document.getElementById(prefix+'-picker');
   if(!picker) return;
-  const hex = picker.value; // "#rrggbb"
+  const hex = picker.value;
   const [r,g,b] = parseColor(hex);
   document.getElementById(prefix+'-r').value = r;
   document.getElementById(prefix+'-g').value = g;
@@ -728,7 +773,6 @@ function syncPicker(prefix){
   if(hexEl) hexEl.value = hex;
 }
 
-// Convierte valores R,G,B de los inputs en string "rgb(r,g,b)" y actualiza el swatch + hex + picker
 function syncRGB(prefix){
   const r = clamp(+document.getElementById(prefix+'-r').value);
   const g = clamp(+document.getElementById(prefix+'-g').value);
@@ -741,7 +785,6 @@ function syncRGB(prefix){
   if(pickerEl) pickerEl.value = hex;
   updateModalPreview();
 }
-// Lee el campo hex y actualiza R,G,B + swatch + picker
 function syncHex(prefix){
   const hexEl = document.getElementById(prefix+'-hex');
   if(!hexEl) return;
@@ -757,7 +800,6 @@ function syncHex(prefix){
   if(pickerEl) pickerEl.value = hex;
 }
 
-/* ── Modal live preview ─────────────────────────────── */
 function updateModalPreview(){
   const cv = document.getElementById('modal-preview-canvas');
   if(!cv) return;
@@ -815,7 +857,6 @@ function buildFakeItem(){
   return item;
 }
 
-// Fija los tres inputs y el swatch a partir de un string "rgb(r,g,b)" o "#rrggbb"
 function setRGB(prefix, val){
   const [r,g,b] = parseColor(val);
   const hex = rgbToHex(r,g,b);
@@ -828,7 +869,6 @@ function setRGB(prefix, val){
   const pickerEl = document.getElementById(prefix+'-picker');
   if(pickerEl) pickerEl.value = hex;
 }
-// Lee los inputs y devuelve "rgb(r,g,b)"
 function getRGB(prefix){
   const r = clamp(+document.getElementById(prefix+'-r').value);
   const g = clamp(+document.getElementById(prefix+'-g').value);
@@ -836,7 +876,6 @@ function getRGB(prefix){
   return `rgb(${r},${g},${b})`;
 }
 function clamp(v){ return Math.max(0, Math.min(255, isNaN(v)?0:Math.round(v))); }
-// Acepta "rgb(r,g,b)" o "#rrggbb" → [r,g,b]
 function parseColor(val){
   if(!val) return [0,0,0];
   const rgb = val.match(/rgb\((\d+),(\d+),(\d+)\)/);
@@ -918,7 +957,6 @@ function openModal(type, idx){
     document.getElementById('sl-width2').value = 0;
   }
 
-  // Inicializar swatches en modo "nuevo"
   syncRGB('sp-fill'); syncRGB('sp-stroke');
   syncRGB('sl-color'); syncRGB('sl-color2');
   syncRGB('spt-fill'); syncRGB('spt-stroke');
@@ -933,7 +971,6 @@ function closeModal(){
   editIdx = null;
 }
 
-// Cerrar solo si se hace clic en el fondo oscuro, no en el contenido del modal
 document.getElementById('item-overlay').addEventListener('click', e => {
   if(e.target === document.getElementById('item-overlay')) closeModal();
 });
@@ -949,7 +986,6 @@ function saveItem(){
   if(!label){ toast('⚠️ La etiqueta es obligatoria'); return; }
   const desc = document.getElementById('f-desc').value.trim();
 
-  // Capturar tipo ANTES de cerrar el modal
   const tipo = currentType;
   const idx  = editIdx;
 
@@ -975,7 +1011,6 @@ function saveItem(){
     item.fillOpacity = +document.getElementById('spt-fill-opacity').value / 100;
   }
 
-  // Primero modificar el array, luego cerrar
   if(idx !== null){ items[idx] = item; }
   else { items.push(item); }
 
@@ -987,8 +1022,6 @@ function saveItem(){
   renderPreview();
 }
 
-
-/* ── Grupo / Subtítulo ──────────────────────────────── */
 function addGroup(){
   currentType = 'grupo';
   editIdx = null;
@@ -1004,7 +1037,6 @@ function addGroup(){
   document.getElementById('f-label').focus();
 }
 
-/* ── Templates ───────────────────────────────────────── */
 function openTemplateModal(){ openCatalog(); }
 
 
@@ -1155,7 +1187,7 @@ const CATALOG = {
   },
 };
 
-let catalogSelected = new Set(); // Set of "catKey:itemIndex"
+let catalogSelected = new Set();
 let currentCat = 'geologia';
 
 function openCatalog(){
@@ -1202,7 +1234,6 @@ function renderCatItems(cat){
 
   panel.innerHTML = html;
 
-  // Render all small canvases
   cats.forEach(key => {
     CATALOG[key].items.forEach((item, idx) => {
       requestAnimationFrame(() => renderCatCanvas(key, idx, item));
@@ -1254,7 +1285,6 @@ function updateCatSelCount(){
 
 function addCatalogSelected(){
   const toAdd = [];
-  // Iterate in stable order: by catalog key then index
   Object.keys(CATALOG).forEach(key => {
     CATALOG[key].items.forEach((item, idx) => {
       if(catalogSelected.has(key+':'+idx)){
@@ -1276,7 +1306,6 @@ function loadTemplate(name){
   renderItemList(); renderPreview();
   toast('✅ Plantilla cargada — '+items.length+' elementos','ok');
 }
-
 
 function symPreviewHTML(item){
   const W = 36, H = 20;
@@ -1449,10 +1478,7 @@ function drawPolygonSym(ctx, x, y, w, h, item){
       }
       ctx.stroke();
     }
-
-  // ══ TRAMAS GEOLÓGICAS ══════════════════════════════
   } else if(pat === 'geo_limestone'){
-    // Caliza: filas de ladrillos con arco superior convexo
     const bh = 6, bw = 12;
     ctx.lineWidth = 0.7;
     for(let row = 0; row * bh < h + bh; row++){
@@ -1460,7 +1486,6 @@ function drawPolygonSym(ctx, x, y, w, h, item){
       const off = (row % 2 === 0) ? 0 : bw / 2;
       ctx.beginPath(); ctx.moveTo(x, by); ctx.lineTo(x + w, by); ctx.stroke();
       for(let dx = x - off; dx < x + w + bw; dx += bw){
-        // arco convexo hacia arriba en cada ladrillo
         ctx.beginPath();
         ctx.moveTo(dx, by);
         ctx.bezierCurveTo(dx + bw*0.3, by - 2.5, dx + bw*0.7, by - 2.5, dx + bw, by);
@@ -1468,20 +1493,15 @@ function drawPolygonSym(ctx, x, y, w, h, item){
         ctx.beginPath(); ctx.moveTo(dx + bw, by); ctx.lineTo(dx + bw, by + bh); ctx.stroke();
       }
     }
-
   } else if(pat === 'geo_sandstone'){
-    // Arenisca fina: puntos muy pequeños y densos en patrón regular
     ctx.fillStyle = pc;
     const sp = 3;
     for(let dy = y + 2; dy < y + h; dy += sp)
       for(let dx = x + (Math.floor((dy-y)/sp)%2 === 0 ? 2 : 3.5); dx < x + w; dx += sp){
         ctx.beginPath(); ctx.arc(dx, dy, 0.6, 0, Math.PI*2); ctx.fill();
       }
-
   } else if(pat === 'geo_sandstone_coarse'){
-    // Arenisca gruesa: puntos medianos con variación aleatoria
     ctx.fillStyle = pc;
-    // usar función seeded para reproducibilidad
     let rnd = 42;
     const rand = () => { rnd = (rnd * 1664525 + 1013904223) & 0xffffffff; return (rnd >>> 0) / 0xffffffff; };
     const sp = 5;
@@ -1491,30 +1511,22 @@ function drawPolygonSym(ctx, x, y, w, h, item){
         const r  = 0.7 + rand() * 1.1;
         ctx.beginPath(); ctx.arc(dx + ox, dy + oy, r, 0, Math.PI*2); ctx.fill();
       }
-
   } else if(pat === 'geo_shale'){
-    // Lutita: líneas horizontales muy finas y juntas
     ctx.lineWidth = 0.5;
     const sp = 3;
     for(let dy = y + sp; dy < y + h; dy += sp){
       ctx.beginPath(); ctx.moveTo(x, dy); ctx.lineTo(x + w, dy); ctx.stroke();
     }
-
   } else if(pat === 'geo_conglomerate'){
-    // Conglomerado: círculos de tamaño variable (rodados)
     ctx.lineWidth = 0.7;
     const radii = [4, 3, 2.5, 3.5, 2, 4.5];
-    const positions = [
-      [0.12,0.3],[0.35,0.55],[0.6,0.25],[0.8,0.6],[0.22,0.75],[0.55,0.75],[0.75,0.25]
-    ];
+    const positions = [[0.12,0.3],[0.35,0.55],[0.6,0.25],[0.8,0.6],[0.22,0.75],[0.55,0.75],[0.75,0.25]];
     positions.forEach(([px,py], i) => {
       const r = radii[i % radii.length];
       const cx2 = x + px * w, cy2 = y + py * h;
       ctx.beginPath(); ctx.arc(cx2, cy2, r, 0, Math.PI*2); ctx.stroke();
     });
-
   } else if(pat === 'geo_evaporite'){
-    // Evaporita: pequeñas cruces en cuadrícula
     ctx.lineWidth = 0.7;
     const sp = 7, arm = 2;
     for(let dy = y + sp; dy < y + h; dy += sp)
@@ -1522,18 +1534,14 @@ function drawPolygonSym(ctx, x, y, w, h, item){
         ctx.beginPath(); ctx.moveTo(dx - arm, dy); ctx.lineTo(dx + arm, dy); ctx.stroke();
         ctx.beginPath(); ctx.moveTo(dx, dy - arm); ctx.lineTo(dx, dy + arm); ctx.stroke();
       }
-
   } else if(pat === 'geo_coal'){
-    // Carbón: rayas diagonales muy densas y oscuras
     ctx.strokeStyle = 'rgba(0,0,0,0.45)';
     ctx.lineWidth = 0.7;
     const sp = 3;
     for(let xi = x - h; xi < x + w + h; xi += sp){
       ctx.beginPath(); ctx.moveTo(xi, y); ctx.lineTo(xi + h, y + h); ctx.stroke();
     }
-
   } else if(pat === 'geo_granite'){
-    // Granito: puntos + cruces pequeñas irregulares (textura ígnea)
     ctx.fillStyle = pc; ctx.lineWidth = 0.6;
     let rnd2 = 17;
     const rand2 = () => { rnd2 = (rnd2 * 1664525 + 1013904223) & 0xffffffff; return (rnd2 >>> 0) / 0xffffffff; };
@@ -1548,9 +1556,7 @@ function drawPolygonSym(ctx, x, y, w, h, item){
         ctx.beginPath(); ctx.arc(px, py, 0.8, 0, Math.PI*2); ctx.fill();
       }
     }
-
   } else if(pat === 'geo_basalt'){
-    // Basalto: malla hexagonal
     ctx.lineWidth = 0.6;
     const hr = 6, hh = hr * Math.sqrt(3) / 2;
     for(let row = 0; row * hh * 2 < h + hh * 2; row++){
@@ -1567,14 +1573,9 @@ function drawPolygonSym(ctx, x, y, w, h, item){
         ctx.closePath(); ctx.stroke();
       }
     }
-
   } else if(pat === 'geo_rhyolite'){
-    // Riolita: pequeños triángulos dispersos (flujo volcánico)
     ctx.lineWidth = 0.6;
-    const positions2 = [
-      [0.1,0.2],[0.3,0.6],[0.55,0.2],[0.75,0.65],[0.2,0.85],
-      [0.45,0.45],[0.65,0.85],[0.88,0.3],[0.9,0.75]
-    ];
+    const positions2 = [[0.1,0.2],[0.3,0.6],[0.55,0.2],[0.75,0.65],[0.2,0.85],[0.45,0.45],[0.65,0.85],[0.88,0.3],[0.9,0.75]];
     positions2.forEach(([px,py]) => {
       const tx = x + px * w, ty = y + py * h, r = 2.5;
       ctx.beginPath();
@@ -1583,14 +1584,9 @@ function drawPolygonSym(ctx, x, y, w, h, item){
       ctx.lineTo(tx - r * 0.87, ty + r * 0.5);
       ctx.closePath(); ctx.stroke();
     });
-
   } else if(pat === 'geo_tuff'){
-    // Toba volcánica: puntos pequeños + marcas de ceniza (asteriscos)
     ctx.lineWidth = 0.6; ctx.fillStyle = pc;
-    const pos3 = [
-      [0.1,0.25],[0.3,0.7],[0.55,0.3],[0.75,0.6],[0.9,0.2],
-      [0.2,0.5],[0.45,0.85],[0.68,0.45],[0.85,0.8]
-    ];
+    const pos3 = [[0.1,0.25],[0.3,0.7],[0.55,0.3],[0.75,0.6],[0.9,0.2],[0.2,0.5],[0.45,0.85],[0.68,0.45],[0.85,0.8]];
     pos3.forEach(([px,py], i) => {
       const tx = x + px * w, ty = y + py * h;
       if(i % 2 === 0){
@@ -1606,9 +1602,7 @@ function drawPolygonSym(ctx, x, y, w, h, item){
         });
       }
     });
-
   } else if(pat === 'geo_schist'){
-    // Esquisto: bandas oblicuas cortas y separadas (foliación)
     ctx.lineWidth = 0.7;
     const sp = 5, seg = 7;
     for(let row = 0; row * sp < h + sp; row++){
@@ -1621,9 +1615,7 @@ function drawPolygonSym(ctx, x, y, w, h, item){
         ctx.stroke();
       }
     }
-
   } else if(pat === 'geo_gneiss'){
-    // Gneis: bandas alternadas claras/oscuras (metamorfismo)
     const bh2 = 4;
     for(let row = 0; row * bh2 < h + bh2; row++){
       if(row % 2 === 0){
@@ -1636,7 +1628,6 @@ function drawPolygonSym(ctx, x, y, w, h, item){
       const by = y + row * bh2;
       ctx.beginPath(); ctx.moveTo(x, by); ctx.lineTo(x + w, by); ctx.stroke();
     }
-
   } else if(pat === 'geo_marble'){
     ctx.lineWidth = 0.7;
     const sp2 = 6;
@@ -1649,9 +1640,7 @@ function drawPolygonSym(ctx, x, y, w, h, item){
       }
       ctx.stroke();
     }
-
   } else if(pat === 'geo_chert'){
-    // Chert/Sílex: astillas cortas angulosas en orientaciones aleatorias
     ctx.lineWidth = 0.7;
     let rnd3=99;
     const r3=()=>{rnd3=(rnd3*1664525+1013904223)&0xffffffff;return(rnd3>>>0)/0xffffffff;};
@@ -1664,9 +1653,7 @@ function drawPolygonSym(ctx, x, y, w, h, item){
       ctx.lineTo(px+Math.cos(ang)*len2, py+Math.sin(ang)*len2);
       ctx.stroke();
     }
-
   } else if(pat === 'geo_dolomite'){
-    // Dolomita: pequeños rombos en cuadrícula
     ctx.lineWidth = 0.6;
     const sp3=8, rr=2.5;
     for(let dy=y+sp3/2; dy<y+h; dy+=sp3)
@@ -1676,18 +1663,14 @@ function drawPolygonSym(ctx, x, y, w, h, item){
         ctx.lineTo(dx,dy+rr); ctx.lineTo(dx-rr,dy);
         ctx.closePath(); ctx.stroke();
       }
-
   } else if(pat === 'geo_salt'){
-    // Sal/Halita: cuadraditos pequeños rellenos en cuadrícula
     ctx.fillStyle = pc;
     const sp4=7, ss=1.5;
     for(let dy=y+sp4/2; dy<y+h; dy+=sp4)
       for(let dx=x+sp4/2; dx<x+w; dx+=sp4){
         ctx.fillRect(dx-ss, dy-ss, ss*2, ss*2);
       }
-
   } else if(pat === 'geo_phosphate'){
-    // Fosfato: círculos pequeños huecos con punto central
     ctx.lineWidth = 0.55;
     const sp5=8, rc=2.2;
     for(let dy=y+sp5/2; dy<y+h; dy+=sp5)
@@ -1695,9 +1678,7 @@ function drawPolygonSym(ctx, x, y, w, h, item){
         ctx.beginPath(); ctx.arc(dx,dy,rc,0,Math.PI*2); ctx.stroke();
         ctx.fillStyle=pc; ctx.beginPath(); ctx.arc(dx,dy,0.5,0,Math.PI*2); ctx.fill();
       }
-
   } else if(pat === 'geo_breccia'){
-    // Brecha: polígonos angulosos irregulares (fragmentos)
     ctx.lineWidth = 0.6;
     const frags=[
       [[0.05,0.1],[0.25,0.05],[0.3,0.22],[0.12,0.28]],
@@ -1718,9 +1699,7 @@ function drawPolygonSym(ctx, x, y, w, h, item){
       });
       ctx.closePath(); ctx.stroke();
     });
-
   } else if(pat === 'geo_pumice'){
-    // Pómez: círculos/elipses irregulares (burbujas de gas)
     ctx.lineWidth = 0.6;
     const bubbles=[
       [0.12,0.2,3,2],[0.35,0.15,2.5,3],[0.6,0.22,3.5,2.5],[0.82,0.18,2,3],
@@ -1750,9 +1729,6 @@ function applyLineDash(ctx, style, width){
   else ctx.setLineDash([]);
 }
 
-// Special drawn styles — not based on setLineDash
-const LINE_SPECIAL = new Set(['wave','zigzag','railroad','fault','ticks_up','ticks_down','river','arrow']);
-
 function drawLineSym(ctx, x1, y1, x2, y2, item){
   ctx.save();
   const col  = item.color  || '#1a3a6c';
@@ -1761,12 +1737,11 @@ function drawLineSym(ctx, x1, y1, x2, y2, item){
   const w2   = item.width2 || 0;
   const style = item.lineStyle || 'solid';
   const len  = x2 - x1;
-  const my   = (y1 + y2) / 2;  // midY
+  const my   = (y1 + y2) / 2;
 
   ctx.strokeStyle = col; ctx.lineWidth = w; ctx.setLineDash([]);
 
   if(style === 'wave'){
-    // Sinusoidal curve
     const amp = Math.max(2, w * 1.2), wl = 10;
     ctx.beginPath();
     for(let dx = 0; dx <= len; dx++){
@@ -1774,7 +1749,6 @@ function drawLineSym(ctx, x1, y1, x2, y2, item){
       dx === 0 ? ctx.moveTo(x1+dx, py) : ctx.lineTo(x1+dx, py);
     }
     ctx.stroke();
-
   } else if(style === 'zigzag'){
     const seg = 8, amp2 = Math.max(2.5, w * 1.3);
     ctx.beginPath(); ctx.moveTo(x1, my);
@@ -1785,26 +1759,20 @@ function drawLineSym(ctx, x1, y1, x2, y2, item){
     }
     ctx.lineTo(x2, my);
     ctx.stroke();
-
   } else if(style === 'railroad'){
-    // Backbone line
     ctx.beginPath(); ctx.moveTo(x1, my); ctx.lineTo(x2, my); ctx.stroke();
-    // Cross-ties
     const sp = 8, tl = w * 2.5;
     ctx.lineWidth = w * 0.7;
     for(let dx = x1 + sp/2; dx < x2; dx += sp){
       ctx.beginPath(); ctx.moveTo(dx, my - tl); ctx.lineTo(dx, my + tl); ctx.stroke();
     }
-
   } else if(style === 'fault'){
-    // Main line + ticks on top (fault scarp)
     ctx.beginPath(); ctx.moveTo(x1, my); ctx.lineTo(x2, my); ctx.stroke();
     const sp = 9, tl = w * 2.5;
     ctx.lineWidth = w * 0.8;
     for(let dx = x1 + sp; dx < x2; dx += sp){
       ctx.beginPath(); ctx.moveTo(dx, my); ctx.lineTo(dx - tl*0.5, my - tl); ctx.stroke();
     }
-
   } else if(style === 'ticks_up'){
     ctx.beginPath(); ctx.moveTo(x1, my); ctx.lineTo(x2, my); ctx.stroke();
     const sp = 7, tl = w * 2;
@@ -1812,7 +1780,6 @@ function drawLineSym(ctx, x1, y1, x2, y2, item){
     for(let dx = x1 + sp; dx < x2; dx += sp){
       ctx.beginPath(); ctx.moveTo(dx, my); ctx.lineTo(dx, my - tl); ctx.stroke();
     }
-
   } else if(style === 'ticks_down'){
     ctx.beginPath(); ctx.moveTo(x1, my); ctx.lineTo(x2, my); ctx.stroke();
     const sp = 7, tl = w * 2;
@@ -1820,9 +1787,7 @@ function drawLineSym(ctx, x1, y1, x2, y2, item){
     for(let dx = x1 + sp; dx < x2; dx += sp){
       ctx.beginPath(); ctx.moveTo(dx, my); ctx.lineTo(dx, my + tl); ctx.stroke();
     }
-
   } else if(style === 'river'){
-    // Wide, gentle double-wave suggesting a river/stream
     const amp3 = Math.max(2, w), wl2 = 14;
     ctx.lineWidth = w * 0.7;
     [-1, 1].forEach(sign => {
@@ -1834,25 +1799,17 @@ function drawLineSym(ctx, x1, y1, x2, y2, item){
       }
       ctx.stroke();
     });
-
   } else if(style === 'arrow'){
-    // Dashed line with arrowhead at end
     ctx.setLineDash([w*5, w*3]);
     ctx.beginPath(); ctx.moveTo(x1, my); ctx.lineTo(x2 - w*3, my); ctx.stroke();
     ctx.setLineDash([]);
-    // Arrowhead
     const ah = w * 2.5;
     ctx.beginPath();
     ctx.moveTo(x2, my);
     ctx.lineTo(x2 - ah*1.5, my - ah);
     ctx.lineTo(x2 - ah*1.5, my + ah);
     ctx.closePath(); ctx.fillStyle = col; ctx.fill();
-
-
-  // ══ GEOLOGÍA ESTRUCTURAL ════════════════════════════
-
   } else if(style === 'geo_fault_normal'){
-    // Falla normal: línea gruesa + ticks en el bloque hundido (downthrown)
     ctx.lineWidth = w * 1.1;
     ctx.beginPath(); ctx.moveTo(x1, my); ctx.lineTo(x2, my); ctx.stroke();
     ctx.lineWidth = w * 0.85;
@@ -1860,9 +1817,7 @@ function drawLineSym(ctx, x1, y1, x2, y2, item){
     for(let dx=x1+sp; dx<x2; dx+=sp){
       ctx.beginPath(); ctx.moveTo(dx, my); ctx.lineTo(dx, my+tl); ctx.stroke();
     }
-
   } else if(style === 'geo_fault_inverse'){
-    // Falla inversa: línea + triángulos rellenos en el bloque cabalgante
     ctx.lineWidth = w * 1.1;
     ctx.beginPath(); ctx.moveTo(x1, my); ctx.lineTo(x2, my); ctx.stroke();
     const sp=12, th=w*3, tw=w*2.2;
@@ -1874,9 +1829,7 @@ function drawLineSym(ctx, x1, y1, x2, y2, item){
       ctx.lineTo(dx+tw/2, my-th);
       ctx.closePath(); ctx.fill();
     }
-
   } else if(style === 'geo_fault_thrust'){
-    // Cabalgamiento / thrust: línea + dientes de sierra rellenos
     ctx.lineWidth = w * 1.2;
     ctx.beginPath(); ctx.moveTo(x1, my); ctx.lineTo(x2, my); ctx.stroke();
     const sp=10, th=w*3.2, tw=w*2;
@@ -1888,22 +1841,15 @@ function drawLineSym(ctx, x1, y1, x2, y2, item){
       ctx.lineTo(dx+tw, my);
       ctx.closePath(); ctx.fill();
     }
-
   } else if(style === 'geo_fault_strike'){
-    // Falla transcurrente: línea + medias flechas indicando movimiento sinestral
     ctx.lineWidth = w;
     ctx.beginPath(); ctx.moveTo(x1, my); ctx.lineTo(x2, my); ctx.stroke();
     const ah=w*2.2;
-    // Flecha izquierda en x1+tercio
     const ax1=x1+(x2-x1)*0.3, ax2=x1+(x2-x1)*0.7;
     ctx.fillStyle=col;
-    // Left arrow top half
     ctx.beginPath(); ctx.moveTo(ax1,my); ctx.lineTo(ax1+ah*1.4,my-ah); ctx.lineTo(ax1+ah*0.7,my); ctx.closePath(); ctx.fill();
-    // Right arrow bottom half
     ctx.beginPath(); ctx.moveTo(ax2,my); ctx.lineTo(ax2-ah*1.4,my+ah); ctx.lineTo(ax2-ah*0.7,my); ctx.closePath(); ctx.fill();
-
   } else if(style === 'geo_fault_inferred'){
-    // Falla inferida: línea discontinua larga + ticks espaciados
     ctx.lineWidth = w * 0.9;
     ctx.setLineDash([w*8, w*5]);
     ctx.beginPath(); ctx.moveTo(x1, my); ctx.lineTo(x2, my); ctx.stroke();
@@ -1913,43 +1859,29 @@ function drawLineSym(ctx, x1, y1, x2, y2, item){
     for(let dx=x1+sp; dx<x2; dx+=sp){
       ctx.beginPath(); ctx.moveTo(dx, my); ctx.lineTo(dx, my+tl); ctx.stroke();
     }
-
   } else if(style === 'geo_anticline'){
-    // Anticlinal: línea central + flechas apuntando hacia afuera (divergentes)
     ctx.lineWidth = w;
     ctx.beginPath(); ctx.moveTo(x1, my); ctx.lineTo(x2, my); ctx.stroke();
     ctx.fillStyle = col;
-    const ah=w*2.5, mid=x1+len/2;
-    // flecha izquierda (apunta a la izq)
+    const ah=w*2.5;
     ctx.beginPath(); ctx.moveTo(x1+4,my); ctx.lineTo(x1+4+ah*1.8,my-ah); ctx.lineTo(x1+4+ah*1.8,my+ah); ctx.closePath(); ctx.fill();
-    // flecha derecha (apunta a la der)
     ctx.beginPath(); ctx.moveTo(x2-4,my); ctx.lineTo(x2-4-ah*1.8,my-ah); ctx.lineTo(x2-4-ah*1.8,my+ah); ctx.closePath(); ctx.fill();
-
   } else if(style === 'geo_syncline'){
-    // Sinclinal: línea central + flechas convergentes
     ctx.lineWidth = w;
     ctx.beginPath(); ctx.moveTo(x1, my); ctx.lineTo(x2, my); ctx.stroke();
     ctx.fillStyle = col;
     const ah=w*2.5;
-    // flecha izquierda apunta a la der
     ctx.beginPath(); ctx.moveTo(x1+4+ah*1.8,my); ctx.lineTo(x1+4,my-ah); ctx.lineTo(x1+4,my+ah); ctx.closePath(); ctx.fill();
-    // flecha derecha apunta a la izq
     ctx.beginPath(); ctx.moveTo(x2-4-ah*1.8,my); ctx.lineTo(x2-4,my-ah); ctx.lineTo(x2-4,my+ah); ctx.closePath(); ctx.fill();
-
   } else if(style === 'geo_anticline_over'){
-    // Anticlinal volcado: igual que anticlinal pero flecha izq hueca
     ctx.lineWidth = w;
     ctx.beginPath(); ctx.moveTo(x1, my); ctx.lineTo(x2, my); ctx.stroke();
     ctx.fillStyle = col;
     const ah=w*2.5;
-    // flecha derecha rellena
     ctx.beginPath(); ctx.moveTo(x2-4,my); ctx.lineTo(x2-4-ah*1.8,my-ah); ctx.lineTo(x2-4-ah*1.8,my+ah); ctx.closePath(); ctx.fill();
-    // flecha izquierda hueca
     ctx.beginPath(); ctx.moveTo(x1+4,my); ctx.lineTo(x1+4+ah*1.8,my-ah); ctx.lineTo(x1+4+ah*1.8,my+ah); ctx.closePath();
     ctx.fillStyle='rgba(255,255,255,0.01)'; ctx.fill(); ctx.strokeStyle=col; ctx.lineWidth=w*0.8; ctx.stroke();
-
   } else if(style === 'geo_syncline_over'){
-    // Sinclinal volcado
     ctx.lineWidth = w;
     ctx.beginPath(); ctx.moveTo(x1, my); ctx.lineTo(x2, my); ctx.stroke();
     ctx.fillStyle = col;
@@ -1957,44 +1889,31 @@ function drawLineSym(ctx, x1, y1, x2, y2, item){
     ctx.beginPath(); ctx.moveTo(x1+4+ah*1.8,my); ctx.lineTo(x1+4,my-ah); ctx.lineTo(x1+4,my+ah); ctx.closePath(); ctx.fill();
     ctx.beginPath(); ctx.moveTo(x2-4-ah*1.8,my); ctx.lineTo(x2-4,my-ah); ctx.lineTo(x2-4,my+ah); ctx.closePath();
     ctx.fillStyle='rgba(255,255,255,0.01)'; ctx.fill(); ctx.strokeStyle=col; ctx.lineWidth=w*0.8; ctx.stroke();
-
   } else if(style === 'geo_unconformity'){
-    // Discordancia: onda irregular entre dos líneas rectas
     ctx.lineWidth = w;
-    // Línea recta izquierda
     ctx.beginPath(); ctx.moveTo(x1, my); ctx.lineTo(x1+len*0.22, my); ctx.stroke();
-    // Sección ondulada en el centro
     ctx.beginPath();
     ctx.moveTo(x1+len*0.22, my);
     ctx.bezierCurveTo(x1+len*0.33, my-w*3.5, x1+len*0.42, my+w*3.5, x1+len*0.5, my);
     ctx.bezierCurveTo(x1+len*0.58, my-w*3.5, x1+len*0.67, my+w*3.5, x1+len*0.78, my);
     ctx.stroke();
-    // Línea recta derecha
     ctx.beginPath(); ctx.moveTo(x1+len*0.78, my); ctx.lineTo(x2, my); ctx.stroke();
-
   } else if(style === 'geo_contact'){
-    // Contacto geológico: línea continua gruesa con doble trazo
     ctx.lineWidth = w * 1.4;
     ctx.beginPath(); ctx.moveTo(x1, my); ctx.lineTo(x2, my); ctx.stroke();
     ctx.lineWidth = w * 0.4; ctx.strokeStyle = 'rgba(255,255,255,0.6)';
     ctx.beginPath(); ctx.moveTo(x1, my); ctx.lineTo(x2, my); ctx.stroke();
-
   } else if(style === 'geo_contact_inf'){
-    // Contacto inferido: línea larga-espacio
     ctx.lineWidth = w * 1.1;
     ctx.setLineDash([w*9, w*4]);
     ctx.beginPath(); ctx.moveTo(x1, my); ctx.lineTo(x2, my); ctx.stroke();
     ctx.setLineDash([]);
-
   } else if(style === 'geo_lineament'){
-    // Lineamiento: puntos pequeños muy espaciados
     ctx.lineWidth = w * 0.7;
     ctx.setLineDash([w*0.5, w*4]);
     ctx.beginPath(); ctx.moveTo(x1, my); ctx.lineTo(x2, my); ctx.stroke();
     ctx.setLineDash([]);
-
   } else if(style === 'geo_fold_axis'){
-    // Eje de pliegue: línea con ticks alternados arriba/abajo
     ctx.lineWidth = w * 0.9;
     ctx.beginPath(); ctx.moveTo(x1, my); ctx.lineTo(x2, my); ctx.stroke();
     ctx.lineWidth = w * 0.7;
@@ -2003,9 +1922,7 @@ function drawLineSym(ctx, x1, y1, x2, y2, item){
       ctx.beginPath(); ctx.moveTo(dx, my); ctx.lineTo(dx, up ? my-tl : my+tl); ctx.stroke();
       up=!up;
     }
-
   } else {
-    // Standard dash styles
     applyLineDash(ctx, style, w);
     ctx.beginPath(); ctx.moveTo(x1, my); ctx.lineTo(x2, my); ctx.stroke();
     if(w2 > 0){
@@ -2043,54 +1960,39 @@ function drawPointSym(ctx, cx, cy, item){
   ctx.globalAlpha = item.fillOpacity ?? 1;
   ctx.fillStyle = fill; ctx.strokeStyle = stroke; ctx.lineWidth = Math.max(0.8, r*0.18);
 
-  // ── Básicas ──────────────────────────────────────────
   if(shape === 'circle'){
     ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI*2); ctx.fill(); ctx.stroke();
-
   } else if(shape === 'circle_open'){
     ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI*2);
     ctx.fillStyle = stroke; ctx.fill();
     ctx.strokeStyle = fill; ctx.stroke();
-
   } else if(shape === 'square'){
     const h = sz*.85; ctx.beginPath(); ctx.rect(cx-h/2, cy-h/2, h, h); ctx.fill(); ctx.stroke();
-
   } else if(shape === 'square_open'){
     const h = sz*.85; ctx.beginPath(); ctx.rect(cx-h/2, cy-h/2, h, h);
     ctx.fillStyle = stroke; ctx.fill(); ctx.strokeStyle = fill; ctx.stroke();
-
   } else if(shape === 'triangle'){
     poly(ctx, cx, cy, 3, r, 0); ctx.fill(); ctx.stroke();
-
   } else if(shape === 'triangle_down'){
     poly(ctx, cx, cy, 3, r, Math.PI); ctx.fill(); ctx.stroke();
-
   } else if(shape === 'diamond'){
     poly(ctx, cx, cy, 4, r, Math.PI/4); ctx.fill(); ctx.stroke();
-
   } else if(shape === 'diamond_open'){
     poly(ctx, cx, cy, 4, r, Math.PI/4);
     ctx.fillStyle = stroke; ctx.fill(); ctx.strokeStyle = fill; ctx.stroke();
-
   } else if(shape === 'pentagon'){
     poly(ctx, cx, cy, 5, r, 0); ctx.fill(); ctx.stroke();
-
   } else if(shape === 'hexagon'){
     poly(ctx, cx, cy, 6, r, 0); ctx.fill(); ctx.stroke();
-
-  // ── Compuestas ────────────────────────────────────────
   } else if(shape === 'star'){
     star5(ctx, cx, cy, r, r*0.42); ctx.fill(); ctx.stroke();
-
   } else if(shape === 'star4'){
-    // 4-pointed star
     ctx.beginPath();
     for(let i=0;i<8;i++){
       const a=i*Math.PI/4-Math.PI/4, ri=i%2===0?r:r*0.35;
       i===0?ctx.moveTo(cx+ri*Math.cos(a),cy+ri*Math.sin(a)):ctx.lineTo(cx+ri*Math.cos(a),cy+ri*Math.sin(a));
     }
     ctx.closePath(); ctx.fill(); ctx.stroke();
-
   } else if(shape === 'cross'){
     const arm=r*.9, thick=Math.max(1, r*0.38);
     ctx.fillStyle = fill;
@@ -2099,46 +2001,35 @@ function drawPointSym(ctx, cx, cy, item){
     ctx.strokeStyle = stroke; ctx.lineWidth = 0.5;
     ctx.strokeRect(cx-arm, cy-thick, arm*2, thick*2);
     ctx.strokeRect(cx-thick, cy-arm, thick*2, arm*2);
-
   } else if(shape === 'x_mark'){
     const arm=r*.85, lw=Math.max(1.2, r*0.35);
     ctx.strokeStyle = fill; ctx.lineWidth = lw;
     ctx.beginPath(); ctx.moveTo(cx-arm,cy-arm); ctx.lineTo(cx+arm,cy+arm); ctx.stroke();
     ctx.beginPath(); ctx.moveTo(cx+arm,cy-arm); ctx.lineTo(cx-arm,cy+arm); ctx.stroke();
-
   } else if(shape === 'dot_ring'){
     ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI*2);
     ctx.strokeStyle = fill; ctx.lineWidth = Math.max(1, r*0.22); ctx.stroke();
     ctx.beginPath(); ctx.arc(cx, cy, r*0.32, 0, Math.PI*2); ctx.fillStyle = fill; ctx.fill();
-
   } else if(shape === 'target'){
     [r, r*0.6, r*0.25].forEach((ri, i) => {
       ctx.beginPath(); ctx.arc(cx, cy, ri, 0, Math.PI*2);
       if(i===2){ ctx.fillStyle=fill; ctx.fill(); }
       else { ctx.strokeStyle=fill; ctx.lineWidth=Math.max(0.7,r*0.15); ctx.stroke(); }
     });
-
   } else if(shape === 'half_circle'){
     ctx.beginPath(); ctx.arc(cx, cy, r, Math.PI, 0); ctx.closePath(); ctx.fill(); ctx.stroke();
-
   } else if(shape === 'arrow_up'){
     poly(ctx, cx, cy-r*0.2, 3, r*0.95, 0); ctx.fill(); ctx.stroke();
-
-  // ── Cartografía ───────────────────────────────────────
   } else if(shape === 'mine'){
     ctx.globalAlpha = 1;
     ctx.font = `${sz+3}px serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.fillStyle = fill; ctx.fillText('⛏', cx, cy+1);
-
   } else if(shape === 'well'){
-    // Circle with X inside (well/borehole symbol)
     ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI*2); ctx.fill(); ctx.stroke();
     ctx.strokeStyle = stroke; ctx.lineWidth = Math.max(1, r*0.3);
     ctx.beginPath(); ctx.moveTo(cx-r*.6, cy-r*.6); ctx.lineTo(cx+r*.6, cy+r*.6); ctx.stroke();
     ctx.beginPath(); ctx.moveTo(cx+r*.6, cy-r*.6); ctx.lineTo(cx-r*.6, cy+r*.6); ctx.stroke();
-
   } else if(shape === 'spring'){
-    // Blue circle + wavy lines (hot spring)
     ctx.beginPath(); ctx.arc(cx, cy, r*0.55, 0, Math.PI*2); ctx.fill(); ctx.stroke();
     ctx.strokeStyle = fill; ctx.lineWidth = Math.max(0.8, r*0.2);
     for(let i=-1;i<=1;i++){
@@ -2147,19 +2038,13 @@ function drawPointSym(ctx, cx, cy, item){
       ctx.quadraticCurveTo(cx+ox, cy+r*0.2, cx+ox+r*0.25, cy+r*0.7);
       ctx.stroke();
     }
-
   } else if(shape === 'city'){
-    // Filled square (small settlement)
     const h2 = sz*.78; ctx.beginPath(); ctx.rect(cx-h2/2, cy-h2/2, h2, h2); ctx.fill(); ctx.stroke();
-
   } else if(shape === 'capital'){
-    // Star in circle (capital / seat)
     ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI*2); ctx.fill(); ctx.stroke();
     star5(ctx, cx, cy, r*0.65, r*0.28);
     ctx.fillStyle = stroke; ctx.fill();
-
   } else if(shape === 'dam'){
-    // Trapezoid (dam symbol)
     const tw=r*1.6, bw=r, h2=r*1.2;
     ctx.beginPath();
     ctx.moveTo(cx-tw/2, cy-h2/2);
@@ -2167,14 +2052,11 @@ function drawPointSym(ctx, cx, cy, item){
     ctx.lineTo(cx+bw/2, cy+h2/2);
     ctx.lineTo(cx-bw/2, cy+h2/2);
     ctx.closePath(); ctx.fill(); ctx.stroke();
-
   } else if(shape === 'airport'){
     ctx.globalAlpha = 1;
     ctx.font = `${sz+2}px serif`; ctx.textAlign='center'; ctx.textBaseline='middle';
     ctx.fillStyle = fill; ctx.fillText('✈', cx, cy+1);
-
   } else if(shape === 'church'){
-    // Cross on square base
     const bh=r*.8, bw=r*1.1, ch=r*1.0, cw=r*0.28, arm2=r*.55;
     ctx.beginPath(); ctx.rect(cx-bw/2, cy, bw, bh); ctx.fill(); ctx.stroke();
     ctx.beginPath();
@@ -2182,62 +2064,45 @@ function drawPointSym(ctx, cx, cy, item){
     ctx.lineTo(cx+cw/2, cy-ch); ctx.lineTo(cx+cw/2, cy); ctx.closePath();
     ctx.fill(); ctx.stroke();
     ctx.beginPath(); ctx.moveTo(cx-arm2, cy-ch*0.6); ctx.lineTo(cx+arm2, cy-ch*0.6); ctx.stroke();
-
-  // ══ GEOLOGÍA ESTRUCTURAL ════════════════════════════
   } else if(shape === 'geo_strike_dip'){
-    // Rumbo y buzamiento: línea horizontal (rumbo) + línea corta perpendicular con tick (buzamiento)
     ctx.strokeStyle=fill; ctx.lineWidth=Math.max(1,r*0.28);
     const rl=r*1.1, bl=r*0.65;
     ctx.beginPath(); ctx.moveTo(cx-rl,cy); ctx.lineTo(cx+rl,cy); ctx.stroke();
     ctx.beginPath(); ctx.moveTo(cx,cy); ctx.lineTo(cx,cy-bl); ctx.stroke();
-    // small tick for dip angle
     ctx.beginPath(); ctx.moveTo(cx-r*0.3,cy-bl*0.5); ctx.lineTo(cx+r*0.3,cy-bl*0.5); ctx.stroke();
-
   } else if(shape === 'geo_strike_vert'){
-    // Capa vertical: T con doble trazo
     ctx.strokeStyle=fill; ctx.lineWidth=Math.max(1,r*0.28);
     ctx.beginPath(); ctx.moveTo(cx-r,cy); ctx.lineTo(cx+r,cy); ctx.stroke();
     ctx.beginPath(); ctx.moveTo(cx,cy-r*0.8); ctx.lineTo(cx,cy+r*0.8); ctx.stroke();
-
   } else if(shape === 'geo_anticline_pt'){
-    // Eje anticlinal: línea con flechas salientes
     ctx.strokeStyle=fill; ctx.fillStyle=fill; ctx.lineWidth=Math.max(0.8,r*0.22);
     ctx.beginPath(); ctx.moveTo(cx-r*1.0,cy); ctx.lineTo(cx+r*1.0,cy); ctx.stroke();
     const ah=r*0.42;
     ctx.beginPath(); ctx.moveTo(cx-r,cy); ctx.lineTo(cx-r+ah,cy-ah); ctx.lineTo(cx-r+ah,cy+ah); ctx.closePath(); ctx.fill();
     ctx.beginPath(); ctx.moveTo(cx+r,cy); ctx.lineTo(cx+r-ah,cy-ah); ctx.lineTo(cx+r-ah,cy+ah); ctx.closePath(); ctx.fill();
-
   } else if(shape === 'geo_syncline_pt'){
     ctx.strokeStyle=fill; ctx.fillStyle=fill; ctx.lineWidth=Math.max(0.8,r*0.22);
     ctx.beginPath(); ctx.moveTo(cx-r,cy); ctx.lineTo(cx+r,cy); ctx.stroke();
     const ah=r*0.42;
     ctx.beginPath(); ctx.moveTo(cx-r+ah*1.8,cy); ctx.lineTo(cx-r,cy-ah); ctx.lineTo(cx-r,cy+ah); ctx.closePath(); ctx.fill();
     ctx.beginPath(); ctx.moveTo(cx+r-ah*1.8,cy); ctx.lineTo(cx+r,cy-ah); ctx.lineTo(cx+r,cy+ah); ctx.closePath(); ctx.fill();
-
   } else if(shape === 'geo_fold_plunge'){
-    // Pliegue con inmersión: flecha diagonal + tick
     ctx.strokeStyle=fill; ctx.fillStyle=fill; ctx.lineWidth=Math.max(0.8,r*0.25);
     ctx.beginPath(); ctx.moveTo(cx-r*0.7,cy+r*0.7); ctx.lineTo(cx+r*0.7,cy-r*0.7); ctx.stroke();
     const ah=r*0.45;
     ctx.beginPath(); ctx.moveTo(cx+r*0.7,cy-r*0.7); ctx.lineTo(cx+r*0.7-ah,cy-r*0.7-ah*0.3); ctx.lineTo(cx+r*0.7-ah*0.3,cy-r*0.7+ah); ctx.closePath(); ctx.fill();
-
   } else if(shape === 'geo_fault_pt'){
-    // Punto de falla: círculo + X interior
     ctx.beginPath(); ctx.arc(cx,cy,r,0,Math.PI*2); ctx.fill(); ctx.stroke();
     ctx.strokeStyle=stroke; ctx.lineWidth=Math.max(0.8,r*0.28);
     const x2a=r*0.6;
     ctx.beginPath(); ctx.moveTo(cx-x2a,cy-x2a); ctx.lineTo(cx+x2a,cy+x2a); ctx.stroke();
     ctx.beginPath(); ctx.moveTo(cx+x2a,cy-x2a); ctx.lineTo(cx-x2a,cy+x2a); ctx.stroke();
-
   } else if(shape === 'geo_sample'){
-    // Muestra geológica: cuadrado hueco con punto central
     const hs=r*0.85;
     ctx.strokeStyle=fill; ctx.lineWidth=Math.max(0.8,r*0.2);
     ctx.strokeRect(cx-hs,cy-hs,hs*2,hs*2);
     ctx.fillStyle=fill; ctx.beginPath(); ctx.arc(cx,cy,r*0.22,0,Math.PI*2); ctx.fill();
-
   } else if(shape === 'geo_fossil'){
-    // Fósil: espiral (ammonite simplificado)
     ctx.strokeStyle=fill; ctx.lineWidth=Math.max(0.7,r*0.2);
     ctx.beginPath();
     for(let t=0; t<=Math.PI*3.5; t+=0.12){
@@ -2246,35 +2111,24 @@ function drawPointSym(ctx, cx, cy, item){
       t===0?ctx.moveTo(px,py):ctx.lineTo(px,py);
     }
     ctx.stroke();
-    // línea de sutura simple
     ctx.lineWidth=Math.max(0.5,r*0.14); ctx.setLineDash([r*0.3,r*0.2]);
     ctx.beginPath(); ctx.moveTo(cx,cy); ctx.lineTo(cx+r*0.7,cy); ctx.stroke();
     ctx.setLineDash([]);
-
-  // ── Recursos / Exploración ─────────────────────────────
   } else if(shape === 'geo_drill'){
-    // Sondaje: círculo con símbolo de perforación (círculo + flecha abajo)
     ctx.beginPath(); ctx.arc(cx,cy,r,0,Math.PI*2); ctx.fill(); ctx.stroke();
     ctx.strokeStyle=stroke; ctx.lineWidth=Math.max(0.8,r*0.28);
     ctx.beginPath(); ctx.moveTo(cx,cy-r*0.55); ctx.lineTo(cx,cy+r*0.45); ctx.stroke();
-    // cabeza de flecha abajo
     const ah2=r*0.28;
     ctx.beginPath(); ctx.moveTo(cx,cy+r*0.45); ctx.lineTo(cx-ah2,cy+r*0.1); ctx.stroke();
     ctx.beginPath(); ctx.moveTo(cx,cy+r*0.45); ctx.lineTo(cx+ah2,cy+r*0.1); ctx.stroke();
-
   } else if(shape === 'geo_drill_gas'){
-    // Pozo de gas: círculo con llama
     ctx.beginPath(); ctx.arc(cx,cy+r*0.2,r*0.7,0,Math.PI*2); ctx.fill(); ctx.stroke();
     ctx.strokeStyle=fill; ctx.fillStyle=fill; ctx.lineWidth=Math.max(0.6,r*0.18);
     ctx.beginPath(); ctx.moveTo(cx,cy-r*0.2); ctx.bezierCurveTo(cx+r*0.5,cy-r*0.8,cx-r*0.5,cy-r*1.1,cx,cy-r*1.5); ctx.stroke();
-
   } else if(shape === 'geo_oil_well'){
-    // Pozo de petróleo: hexágono + punto central negro
     poly(ctx,cx,cy,6,r,0); ctx.fill(); ctx.stroke();
     ctx.fillStyle='#111'; ctx.beginPath(); ctx.arc(cx,cy,r*0.28,0,Math.PI*2); ctx.fill();
-
   } else if(shape === 'geo_mineral_pt'){
-    // Yacimiento mineral: rombo doble
     const ri1=r, ri2=r*0.5;
     ctx.fillStyle=fill;
     [ri1,ri2].forEach((ri,i)=>{
@@ -2282,14 +2136,10 @@ function drawPointSym(ctx, cx, cy, item){
       if(i===0){ctx.fill();ctx.strokeStyle=stroke;ctx.stroke();}
       else{ctx.strokeStyle=fill;ctx.stroke();}
     });
-
   } else if(shape === 'geo_quarry'){
-    // Cantera: triángulo invertido hueco
     poly(ctx,cx,cy,3,r,Math.PI);
     ctx.fillStyle=stroke; ctx.fill(); ctx.strokeStyle=fill; ctx.lineWidth=Math.max(1,r*0.25); ctx.stroke();
-
   } else if(shape === 'geo_hot_spring'){
-    // Aguas termales: círculo + ondas ascendentes
     ctx.beginPath(); ctx.arc(cx,cy+r*0.35,r*0.55,0,Math.PI*2); ctx.fill(); ctx.stroke();
     ctx.strokeStyle=fill; ctx.lineWidth=Math.max(0.7,r*0.2);
     for(let i=-1;i<=1;i++){
@@ -2300,14 +2150,10 @@ function drawPointSym(ctx, cx, cy, item){
       ctx.quadraticCurveTo(cx+ox+r*0.2,cy-r*1.4,cx+ox,cy-r*1.75);
       ctx.stroke();
     }
-
   } else if(shape === 'geo_volcano'){
-    // Volcán: triángulo con punto caliente en cima
     poly(ctx,cx,cy+r*0.3,3,r*1.0,0); ctx.fill(); ctx.stroke();
     ctx.fillStyle='#e53'; ctx.beginPath(); ctx.arc(cx,cy-r*0.38,r*0.32,0,Math.PI*2); ctx.fill();
-
   } else if(shape === 'geo_epicenter'){
-    // Epicentro sísmico: círculo concéntrico triple
     [r, r*0.63, r*0.28].forEach((ri,i)=>{
       ctx.beginPath(); ctx.arc(cx,cy,ri,0,Math.PI*2);
       if(i===2){ctx.fillStyle=fill;ctx.fill();}
@@ -2320,7 +2166,7 @@ function drawPointSym(ctx, cx, cy, item){
 }
 
 /* ══════════════════════════════════════════════════════
-   PREVIEW RENDERER
+   PREVIEW RENDERER — con soporte de columnas
 ══════════════════════════════════════════════════════ */
 function wrapText(ctx, text, maxW){
   if(!text) return [''];
@@ -2334,37 +2180,95 @@ function wrapText(ctx, text, maxW){
   return lines.length ? lines : [''];
 }
 
+/* ── buildCanvas ahora maneja 1, 2 ó 3 columnas ─── */
 function buildCanvas(scale){
   const S = scale;
   const W = getWidth();
   const TITLE = getTitle();
   const TITLE_SZ = getTitleSize();
-  const PAD = 14, SYM_W = 40, SYM_H = 18;
+  const COLS = numColumns;
+  const PAD = 14;
+  const SYM_W = 40, SYM_H = 18;
   const LBL_SZ = 11, DESC_SZ = 9.5, ROW_GAP = 6;
+  const COL_GAP = 10;   // separación entre columnas
+  const DIVIDER = 2;
 
+  // Ancho de cada columna (espacio interior)
+  const colW = Math.floor((W - PAD * 2 - COL_GAP * (COLS - 1)) / COLS);
+
+  // Canvas temporal para medir texto
   const tmp = document.createElement('canvas'); tmp.width = W * 2; tmp.height = 50;
   const tx = tmp.getContext('2d');
+
+  // Calcular altura de cada fila usando el ancho de columna
+  const textWCol = colW - SYM_W - 10;
   const rowHs = items.map(item => {
+    if(item.type === 'grupo'){
+      // grupo siempre ocupa el ancho completo de su columna
+      return LBL_SZ + 10 + ROW_GAP;
+    }
     tx.font = `bold ${LBL_SZ}px ${FC}`;
     const lblH = LBL_SZ + 4;
     let descH = 0;
     if(item.desc){
       tx.font = `${DESC_SZ}px ${FC}`;
-      const dLines = wrapText(tx, item.desc, W - PAD*2 - SYM_W - 10);
+      const dLines = wrapText(tx, item.desc, textWCol);
       descH = dLines.length * (DESC_SZ + 2) + 2;
     }
     return Math.max(SYM_H + 4, lblH + descH) + ROW_GAP;
   });
 
+  // ── Distribuir ítems en columnas ───────────────────────
+  // Los grupos son siempre cabecera dentro de su columna (no fuerzan salto de columna)
+  // Para más de 1 columna, distribuimos por número de ítems de forma equitativa
+  let colItems; // array[COLS] de arrays de {item, rowH}
+  if(COLS === 1){
+    colItems = [items.map((item,i)=>({item,rowH:rowHs[i],origIdx:i}))];
+  } else {
+    // Distribución: intentamos equilibrar la altura total de cada columna
+    // Estrategia: greedy — asignar cada ítem a la columna con menor altura acumulada
+    // EXCEPTO grupos: van a la columna actual y fuerzan que los siguientes ítems vayan con ellos
+    colItems = Array.from({length:COLS}, ()=>[]);
+    const colH = new Array(COLS).fill(0);
+    let forcedCol = -1; // columna forzada después de un grupo
+
+    items.forEach((item,i)=>{
+      const rh = rowHs[i];
+      if(item.type === 'grupo'){
+        // El grupo va a la columna con menor altura
+        let col = 0;
+        for(let c=1;c<COLS;c++) if(colH[c] < colH[col]) col=c;
+        colItems[col].push({item,rowH:rh,origIdx:i});
+        colH[col] += rh;
+        forcedCol = col;
+      } else {
+        let col;
+        if(forcedCol >= 0){
+          // Primero intentar seguir en la columna del grupo
+          col = forcedCol;
+          forcedCol = -1;
+        } else {
+          // columna con menor altura acumulada
+          col = 0;
+          for(let c=1;c<COLS;c++) if(colH[c] < colH[col]) col=c;
+        }
+        colItems[col].push({item,rowH:rh,origIdx:i});
+        colH[col] += rh;
+      }
+    });
+  }
+
+  // ── Calcular altura total del canvas ──────────────────
   const TITLE_H = TITLE_SZ + PAD * 1.5;
-  const DIVIDER = 2;
-  const bodyH = rowHs.reduce((a,b) => a+b, 0) + PAD;
+  const maxColH = Math.max(...colItems.map(col => col.reduce((a,b)=>a+b.rowH,0)));
+  const bodyH = maxColH + PAD;
   const TOTAL_H = TITLE_H + DIVIDER + bodyH + PAD;
 
   const canvas = document.createElement('canvas');
   canvas.width = W * S; canvas.height = TOTAL_H * S;
   const ctx = canvas.getContext('2d'); ctx.scale(S, S);
 
+  // Fondo y borde exterior
   const bg = document.getElementById('exp-bg').value;
   if(bg === 'white'){
     ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, TOTAL_H);
@@ -2375,6 +2279,7 @@ function buildCanvas(scale){
     ctx.strokeRect(0.75, 0.75, W-1.5, TOTAL_H-1.5);
   }
 
+  // Cabecera / título
   ctx.fillStyle = '#1a3a6c'; ctx.fillRect(0, 0, W, TITLE_H);
   ctx.fillStyle = '#fff'; ctx.font = `bold ${TITLE_SZ}px ${FC}`;
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
@@ -2382,36 +2287,77 @@ function buildCanvas(scale){
   ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
   ctx.fillStyle = '#c8d8f0'; ctx.fillRect(0, TITLE_H, W, DIVIDER);
 
-  let ry = TITLE_H + DIVIDER + PAD/2;
-  items.forEach((item, i) => {
-    const rowH = rowHs[i];
-    const symY = ry + (rowH - ROW_GAP - SYM_H) / 2;
-    const textX = PAD + SYM_W + 10;
-    const textW = W - textX - PAD;
-    if(item.type === 'grupo'){
-      // Render group header spanning full width
-      ctx.fillStyle = 'rgba(26,58,108,0.08)'; ctx.fillRect(PAD/2, ry+1, W-PAD, rowH-ROW_GAP);
-      ctx.strokeStyle = 'rgba(26,58,108,0.2)'; ctx.lineWidth = 0.8;
-      ctx.beginPath(); ctx.moveTo(PAD/2, ry+1); ctx.lineTo(W-PAD/2, ry+1); ctx.stroke();
-      ctx.font = `bold ${LBL_SZ-1}px ${FC}`; ctx.fillStyle = '#1a3a6c';
-      ctx.textBaseline = 'middle'; ctx.textAlign = 'center';
-      ctx.fillText(item.label.toUpperCase(), W/2, ry + (rowH-ROW_GAP)/2 + 1);
-      ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
-    } else {
-    if(i % 2 === 0){ ctx.fillStyle = 'rgba(232,240,251,0.4)'; ctx.fillRect(PAD/2, ry-2, W-PAD, rowH-ROW_GAP+4); }
-    if(item.type === 'poligono')    drawPolygonSym(ctx, PAD, symY, SYM_W, SYM_H, item);
-    else if(item.type === 'linea')  drawLineSym(ctx, PAD, symY+SYM_H/2, PAD+SYM_W, symY+SYM_H/2, item);
-    else if(item.type === 'punto')  drawPointSym(ctx, PAD+SYM_W/2, symY+SYM_H/2, item);
-    ctx.font = `bold ${LBL_SZ}px ${FC}`; ctx.fillStyle = '#111'; ctx.textBaseline = 'top';
-    ctx.fillText(item.label, textX, ry+2);
-    if(item.desc){
-      ctx.font = `${DESC_SZ}px ${FC}`; ctx.fillStyle = '#555';
-      wrapText(ctx, item.desc, textW).forEach((l, li) => ctx.fillText(l, textX, ry+2+LBL_SZ+3+li*(DESC_SZ+2)));
+  // Separadores verticales entre columnas
+  if(COLS > 1){
+    for(let c=1; c<COLS; c++){
+      const sepX = PAD + colW * c + COL_GAP * (c - 0.5);
+      ctx.strokeStyle = 'rgba(26,58,108,0.15)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(sepX, TITLE_H + DIVIDER + PAD/2);
+      ctx.lineTo(sepX, TOTAL_H - PAD/2);
+      ctx.stroke();
     }
-    } // end else (non-grupo)
-    ry += rowH;
+  }
+
+  // Dibujar cada columna
+  colItems.forEach((colArr, cIdx) => {
+    const colX = PAD + cIdx * (colW + COL_GAP);
+    let ry = TITLE_H + DIVIDER + PAD / 2;
+    // Zebra stripe counter solo para ítems no-grupo
+    let zebraCount = 0;
+
+    colArr.forEach(({item, rowH}) => {
+      const symY = ry + (rowH - ROW_GAP - SYM_H) / 2;
+      const textX = colX + SYM_W + 10;
+      const textW = colW - SYM_W - 10;
+
+      if(item.type === 'grupo'){
+        // Grupo: fondo azul tenue, texto centrado, ancho completo de columna
+        ctx.fillStyle = 'rgba(26,58,108,0.08)';
+        ctx.fillRect(colX, ry+1, colW, rowH - ROW_GAP);
+        ctx.strokeStyle = 'rgba(26,58,108,0.2)'; ctx.lineWidth = 0.8;
+        ctx.beginPath(); ctx.moveTo(colX, ry+1); ctx.lineTo(colX+colW, ry+1); ctx.stroke();
+        ctx.font = `bold ${LBL_SZ-1}px ${FC}`; ctx.fillStyle = '#1a3a6c';
+        ctx.textBaseline = 'middle'; ctx.textAlign = 'center';
+        ctx.fillText(item.label.toUpperCase(), colX + colW/2, ry + (rowH-ROW_GAP)/2 + 1);
+        ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+        zebraCount = 0; // reset zebra al iniciar grupo
+      } else {
+        // Zebra striping
+        if(zebraCount % 2 === 0){
+          ctx.fillStyle = 'rgba(232,240,251,0.4)';
+          ctx.fillRect(colX, ry-2, colW, rowH - ROW_GAP + 4);
+        }
+        zebraCount++;
+
+        // Símbolo
+        if(item.type === 'poligono')    drawPolygonSym(ctx, colX, symY, SYM_W, SYM_H, item);
+        else if(item.type === 'linea')  drawLineSym(ctx, colX, symY+SYM_H/2, colX+SYM_W, symY+SYM_H/2, item);
+        else if(item.type === 'punto')  drawPointSym(ctx, colX+SYM_W/2, symY+SYM_H/2, item);
+
+        // Etiqueta
+        ctx.font = `bold ${LBL_SZ}px ${FC}`; ctx.fillStyle = '#111'; ctx.textBaseline = 'top';
+        ctx.fillText(item.label, textX, ry+2);
+
+        // Descripción
+        if(item.desc){
+          ctx.font = `${DESC_SZ}px ${FC}`; ctx.fillStyle = '#555';
+          wrapText(ctx, item.desc, textW).forEach((l, li) =>
+            ctx.fillText(l, textX, ry+2+LBL_SZ+3+li*(DESC_SZ+2))
+          );
+        }
+      }
+      ry += rowH;
+    });
+
+    // Línea de cierre al final de cada columna
+    if(colArr.length){
+      ctx.strokeStyle = 'rgba(26,58,108,0.15)'; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(colX, ry); ctx.lineTo(colX + colW, ry); ctx.stroke();
+    }
   });
-  if(items.length){ ctx.strokeStyle='rgba(26,58,108,0.15)'; ctx.lineWidth=1; ctx.beginPath(); ctx.moveTo(PAD/2,ry); ctx.lineTo(W-PAD/2,ry); ctx.stroke(); }
+
   ctx.textBaseline = 'alphabetic';
   return canvas;
 }
@@ -2486,7 +2432,11 @@ async function exportPDF(){
 ══════════════════════════════════════════════════════ */
 function exportJSON(){
   const date = new Date().toISOString().slice(0,10);
-  const data = { type:'geolegend', title:getTitle(), titleSize:getTitleSize(), width:getWidth(), items, exportedAt:new Date().toISOString() };
+  const data = {
+    type:'geolegend', title:getTitle(), titleSize:getTitleSize(),
+    width:getWidth(), columns: numColumns,
+    items, exportedAt:new Date().toISOString()
+  };
   const blob = new Blob([JSON.stringify(data, null, 2)], {type:'application/json'});
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a'); a.href = url;
@@ -2507,6 +2457,12 @@ document.getElementById('import-file').addEventListener('change', e => {
       if(d.title)    document.getElementById('leg-title').value = d.title;
       if(d.titleSize)document.getElementById('leg-title-size').value = d.titleSize;
       if(d.width)    document.getElementById('leg-width').value = d.width;
+      if(d.columns){
+        numColumns = d.columns;
+        document.querySelectorAll('.col-btn').forEach(b => {
+          b.classList.toggle('active', +b.dataset.cols === numColumns);
+        });
+      }
       if(d.items)    items = d.items;
       renderItemList(); renderPreview();
       toast(`✅ Leyenda importada — ${items.length} elementos`, 'ok');
@@ -2522,7 +2478,6 @@ document.getElementById('import-file').addEventListener('change', e => {
 renderItemList();
 renderPreview();
 
-// Inicializar swatches y campos hex al cargar
 ['sp-fill','sp-stroke','sl-color','sl-color2','spt-fill','spt-stroke'].forEach(p => {
   const r = document.getElementById(p+'-r');
   if(r) syncRGB(p);
